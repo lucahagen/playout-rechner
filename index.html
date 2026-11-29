@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0d10" />
+  <title>Playout-Rechner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Playout&#8209;Rechner</div>
+    <div class="clock" id="clock" title="Aktuelle Uhrzeit (inkl. Uhr-Korrektur)">--:--:--<span class="ff">:--</span></div>
+  </header>
+
+  <main>
+    <section class="next" id="next">
+      <div class="next-label" id="nextLabel">Zeiten eintragen</div>
+      <div class="next-countdown" id="nextCountdown">--:--</div>
+      <div class="next-at" id="nextAt">&nbsp;</div>
+      <div class="progress"><div class="bar" id="progressBar"></div></div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Zeiten</h2>
+        <div class="row2">
+          <label class="field">
+            <span>On-Air / Start <em>(Play Sendung)</em></span>
+            <input id="start" inputmode="numeric" autocomplete="off" placeholder="19:20:00" />
+            <small class="hint" data-for="start"></small>
+          </label>
+          <label class="field">
+            <span>Out <em>(muss raus sein)</em></span>
+            <input id="out" inputmode="numeric" autocomplete="off" placeholder="19:26:00" />
+            <small class="hint" data-for="out"></small>
+          </label>
+        </div>
+
+        <h2>Clips <em class="sub">in Abspielreihenfolge</em></h2>
+        <div id="clips" class="clips"></div>
+        <button type="button" class="ghost" id="addClip">+ Clip hinzufügen</button>
+
+        <details class="opts">
+          <summary>Optionen</summary>
+          <label class="check">
+            <input type="checkbox" id="backtime" />
+            <span>Letzten Clip (Trailer) auf Out <b>backtimen</b> – endet exakt auf Out-Zeit</span>
+          </label>
+          <div class="row3">
+            <label class="field">
+              <span>Vorlauf <em>(Frames früher drücken)</em></span>
+              <input id="preroll" inputmode="numeric" placeholder="0" />
+            </label>
+            <label class="field">
+              <span>Uhr-Korrektur <em>(Sek., z.B. -1.5)</em></span>
+              <input id="offset" inputmode="decimal" placeholder="0" />
+            </label>
+            <label class="field">
+              <span>Framerate</span>
+              <select id="fps">
+                <option value="25">25 fps</option>
+                <option value="50">50 fps</option>
+                <option value="30">30 fps</option>
+              </select>
+            </label>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="beep" />
+            <span>Piep-Countdown (3-2-1) vor jedem Play</span>
+          </label>
+          <button type="button" class="ghost danger" id="reset">Alles zurücksetzen</button>
+        </details>
+
+        <p class="help">
+          Eingabe flexibel: <code>19:20</code>, <code>19:20:30</code>, <code>192030</code>, mit Frames <code>19:20:30:12</code>.<br />
+          Längen: <code>5:30</code> = 5 Min 30 Sek, <code>5:30:12</code> = MM:SS:FF, <code>00:05:30:12</code> = voller Timecode.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Ablauf</h2>
+        <div id="timeline" class="timeline"></div>
+        <div id="summary" class="summary"></div>
+        <div id="warnings" class="warnings"></div>
+      </section>
+    </div>
+  </main>
+
+  <template id="clipTpl">
+    <div class="clip">
+      <input class="clip-name" placeholder="Name" />
+      <input class="clip-len" inputmode="numeric" placeholder="Länge 5:30" />
+      <button type="button" class="icon up" title="Nach oben">↑</button>
+      <button type="button" class="icon del" title="Entfernen">✕</button>
+      <small class="hint clip-hint"></small>
+    </div>
+  </template>
+
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

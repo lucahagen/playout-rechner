@@ -1,0 +1,297 @@
+(function () {
+  const { parseTime, parseDuration, fmt, plan } = window.Calc;
+  const $ = (id) => document.getElementById(id);
+  const STORE = "playout-rechner-v1";
+
+  const defaults = {
+    start: "",
+    out: "",
+    clips: [
+      { name: "Sendung", len: "" },
+      { name: "Trailer", len: "" },
+    ],
+    backtime: false,
+    preroll: "",
+    offset: "",
+    fps: "25",
+    beep: false,
+  };
+
+  let state = load();
+  let current = null; // letztes Rechenergebnis
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE));
+      if (s && Array.isArray(s.clips)) return { ...defaults, ...s };
+    } catch (_) {}
+    return structuredClone(defaults);
+  }
+  function save() {
+    localStorage.setItem(STORE, JSON.stringify(state));
+  }
+
+  const fps = () => Number(state.fps) || 25;
+
+  // ---------- Formular ----------
+  function bindInput(id, key, type = "value") {
+    const el = $(id);
+    el[type === "checked" ? "checked" : "value"] = state[key];
+    el.addEventListener("input", () => {
+      state[key] = type === "checked" ? el.checked : el.value;
+      save();
+      recalc();
+    });
+    el.addEventListener("change", () => {
+      // Beim Verlassen schön formatieren
+      if (id === "start" || id === "out") {
+        const v = parseTime(el.value, fps());
+        if (v != null) { el.value = fmt(v, fps(), { noFrames: v % fps() === 0 }); state[key] = el.value; save(); }
+      }
+    });
+  }
+
+  function renderClips() {
+    const box = $("clips");
+    box.innerHTML = "";
+    const tpl = $("clipTpl");
+    state.clips.forEach((c, i) => {
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      const name = node.querySelector(".clip-name");
+      const len = node.querySelector(".clip-len");
+      name.value = c.name;
+      len.value = c.len;
+      name.addEventListener("input", () => { c.name = name.value; save(); recalc(); });
+      len.addEventListener("input", () => { c.len = len.value; save(); recalc(); });
+      len.addEventListener("change", () => {
+        const v = parseDuration(len.value, fps());
+        if (v != null) { len.value = fmt(v, fps(), { short: true, noFrames: v % fps() === 0 }); c.len = len.value; save(); }
+      });
+      node.querySelector(".up").disabled = i === 0;
+      node.querySelector(".up").addEventListener("click", () => {
+        [state.clips[i - 1], state.clips[i]] = [state.clips[i], state.clips[i - 1]];
+        save(); renderClips(); recalc();
+      });
+      node.querySelector(".del").addEventListener("click", () => {
+        state.clips.splice(i, 1);
+        save(); renderClips(); recalc();
+      });
+      box.appendChild(node);
+    });
+  }
+
+  function setHint(el, text, bad) {
+    el.textContent = text;
+    el.classList.toggle("bad", !!bad);
+  }
+
+  // ---------- Rechnen ----------
+  function recalc() {
+    const F = fps();
+    const start = parseTime(state.start, F);
+    const out = state.out.trim() ? parseTime(state.out, F) : null;
+
+    setHint(document.querySelector('[data-for="start"]'),
+      !state.start.trim() ? "" : start == null ? "Ungültige Uhrzeit" : "= " + fmt(start, F), start == null && state.start.trim());
+    setHint(document.querySelector('[data-for="out"]'),
+      !state.out.trim() ? "optional" : out == null ? "Ungültige Uhrzeit" : "= " + fmt(out, F), out == null && state.out.trim());
+
+    let clipsOk = state.clips.length > 0;
+    const clips = [];
+    document.querySelectorAll("#clips .clip").forEach((node, i) => {
+      const c = state.clips[i];
+      const len = parseDuration(c.len, F);
+      const hint = node.querySelector(".clip-hint");
+      if (!c.len.trim()) { setHint(hint, "Länge fehlt", false); clipsOk = false; }
+      else if (len == null) { setHint(hint, "Ungültige Länge", true); clipsOk = false; }
+      else setHint(hint, "= " + fmt(len, F), false);
+      clips.push({ name: c.name.trim() || `Clip ${i + 1}`, len: len ?? 0 });
+    });
+
+    const preroll = Math.max(0, parseInt(state.preroll, 10) || 0);
+
+    if (start == null || !clipsOk || (state.out.trim() && out == null)) {
+      current = null;
+      renderTimeline();
+      return;
+    }
+    current = plan({ start, out, clips, preroll, backtimeLast: state.backtime, fps: F });
+    current.start = start;
+    current.preroll = preroll;
+    renderTimeline();
+  }
+
+  // Aktionen, auf die man warten muss (Play-Drücke + Out)
+  function actions() {
+    if (!current) return [];
+    const a = current.events.map((e) => ({ kind: "play", label: `PLAY ${e.name}`, at: e.at, ev: e }));
+    if (current.out != null) a.push({ kind: "out", label: "OUT – raus sein", at: current.out });
+    return a.sort((x, y) => x.at - y.at);
+  }
+
+  function renderTimeline() {
+    const tl = $("timeline"), sum = $("summary"), warn = $("warnings");
+    tl.innerHTML = ""; sum.innerHTML = ""; warn.innerHTML = "";
+    if (!current) {
+      tl.innerHTML = `<p class="empty">Start-Zeit und Clip-Längen eintragen – dann steht hier, wann du was drücken musst.</p>`;
+      return;
+    }
+    const F = fps();
+    const rows = [];
+    current.events.forEach((e) => {
+      rows.push({ at: e.at, cls: "play", icon: "▶", text: `PLAY ${esc(e.name)}`,
+        sub: current.preroll ? `on Air ${fmt(e.onAir, F, { wrap: true })} · Vorlauf ${current.preroll} Fr.` : `Länge ${fmt(e.len, F, { short: true })}` });
+      rows.push({ at: e.end, cls: "end", icon: "", text: `${esc(e.name)} endet`, sub: "" });
+    });
+    if (current.out != null) rows.push({ at: current.out, cls: "out", icon: "■", text: "OUT", sub: "muss raus sein" });
+    rows.sort((a, b) => a.at - b.at || (a.cls === "end" ? -1 : 1));
+
+    rows.forEach((r) => {
+      const div = document.createElement("div");
+      div.className = `tl-row ${r.cls}`;
+      div.dataset.at = r.at;
+      div.innerHTML = `
+        <div class="tl-time">${fmt(r.at, F, { wrap: true })}</div>
+        <div class="tl-text"><span class="tl-icon">${r.icon}</span>${r.text}${r.sub ? `<small>${r.sub}</small>` : ""}</div>
+        <div class="tl-left"></div>`;
+      tl.appendChild(div);
+    });
+
+    const items = [["Gesamtlänge Clips", fmt(current.total, F)]];
+    if (current.slot != null) items.unshift(["Slot Start → Out", fmt(current.slot, F)]);
+    if (current.buffer != null)
+      items.push(["Puffer bis Out", fmt(current.buffer, F, { plus: true }), current.buffer < 0 ? "bad" : current.buffer === 0 ? "ok" : "ok"]);
+    sum.innerHTML = items.map(([k, v, c]) => `<div class="sum-item ${c || ""}"><span>${k}</span><b>${v}</b></div>`).join("");
+
+    warn.innerHTML = current.warnings.map((w) => `<div class="warn ${w.level}">${esc(w.text)}</div>`).join("");
+    tick(true);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  // ---------- Live-Uhr ----------
+  function nowFrames() {
+    const F = fps();
+    const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
+    const d = new Date(Date.now() + off * 1000);
+    const ms = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
+    let n = Math.floor((ms / 1000) * F);
+    // Sendung über Mitternacht: nach 0 Uhr weiterzählen
+    if (current && current.out != null && current.out > current.day && n < current.start - current.day / 2) n += current.day;
+    return n;
+  }
+
+  let lastBeep = null;
+  function tick(force) {
+    const F = fps();
+    const now = nowFrames();
+    const c = $("clock");
+    const t = fmt(now, F, { wrap: true });
+    c.innerHTML = `${t.slice(0, 8)}<span class="ff">${t.slice(8)}</span>`;
+
+    const next = $("next");
+    const acts = actions();
+    if (!acts.length) {
+      next.className = "next idle";
+      $("nextLabel").textContent = "Zeiten eintragen";
+      $("nextCountdown").innerHTML = "--:--";
+      $("nextAt").innerHTML = "&nbsp;";
+      $("progressBar").style.width = "0";
+      return;
+    }
+
+    const idx = acts.findIndex((a) => a.at > now);
+    const running = current.events.find((e) => now >= e.onAir && now < e.end);
+
+    if (idx === -1) {
+      next.className = "next done";
+      $("nextLabel").textContent = "Fertig";
+      $("nextCountdown").innerHTML = "✓";
+      $("nextAt").textContent = `Ende war um ${fmt(current.out ?? current.end, F, { wrap: true })}`;
+      $("progressBar").style.width = "100%";
+    } else {
+      const a = acts[idx];
+      const left = a.at - now;
+      const prevAt = idx > 0 ? acts[idx - 1].at : a.at - Math.max(left, 60 * F);
+      const frac = Math.min(1, Math.max(0, (now - prevAt) / (a.at - prevAt)));
+      const secs = left / F;
+      next.className = `next ${a.kind} ${secs <= 3 ? "imminent" : secs <= 10 ? "soon" : ""}`;
+      $("nextLabel").textContent = (a.kind === "play" ? "▶ " : "■ ") + a.label;
+      const cd = fmt(left, F, { short: true });
+      $("nextCountdown").innerHTML = `${cd.slice(0, -3)}<span class="ff">${cd.slice(-3)}</span>`;
+      $("nextAt").textContent =
+        `um ${fmt(a.at, F, { wrap: true })}` + (running ? ` · läuft: ${running.name}, Rest ${fmt(running.end - now, F, { short: true })}` : "");
+      $("progressBar").style.width = (frac * 100).toFixed(2) + "%";
+
+      if (state.beep && a.kind === "play") {
+        const s = Math.ceil(secs);
+        const key = `${a.at}:${s}`;
+        if (s <= 3 && s >= 0 && key !== lastBeep) { lastBeep = key; beep(s === 0 ? 1320 : 880, s === 0 ? 0.35 : 0.12); }
+      }
+    }
+    // beim Erreichen des Play-Zeitpunkts langer Ton
+    if (state.beep && idx > 0 && acts[idx - 1].kind === "play") {
+      const key = `${acts[idx - 1].at}:go`;
+      if (now - acts[idx - 1].at < F / 2 && key !== lastBeep) { lastBeep = key; beep(1320, 0.4); }
+    }
+
+    // Zeilen in der Tabelle aktualisieren
+    document.querySelectorAll(".tl-row").forEach((row) => {
+      const at = Number(row.dataset.at);
+      const d = at - now;
+      row.classList.toggle("past", d <= 0);
+      row.querySelector(".tl-left").textContent = d > 0 ? "in " + fmt(d, F, { short: true, noFrames: d > 60 * F }) : "";
+    });
+    const firstFuture = [...document.querySelectorAll(".tl-row:not(.past)")].find((r) => !r.classList.contains("end"));
+    document.querySelectorAll(".tl-row.current").forEach((r) => r.classList.remove("current"));
+    if (firstFuture) firstFuture.classList.add("current");
+  }
+
+  let audio;
+  function beep(freq, dur) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.25, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+      o.connect(g).connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + dur);
+    } catch (_) {}
+  }
+
+  // Bildschirm wach halten
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => (wakeLock = null)); } } catch (_) {}
+  }
+  document.addEventListener("pointerdown", () => { keepAwake(); if (audio && audio.state === "suspended") audio.resume(); });
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && keepAwake());
+
+  // ---------- Init ----------
+  bindInput("start", "start");
+  bindInput("out", "out");
+  bindInput("preroll", "preroll");
+  bindInput("offset", "offset");
+  bindInput("fps", "fps");
+  bindInput("backtime", "backtime", "checked");
+  bindInput("beep", "beep", "checked");
+  $("beep").addEventListener("change", () => $("beep").checked && beep(880, 0.1));
+  $("addClip").addEventListener("click", () => {
+    state.clips.push({ name: `Clip ${state.clips.length + 1}`, len: "" });
+    save(); renderClips(); recalc();
+    const inputs = document.querySelectorAll("#clips .clip-len");
+    inputs[inputs.length - 1].focus();
+  });
+  $("reset").addEventListener("click", () => {
+    if (!confirm("Alle Eingaben löschen?")) return;
+    state = structuredClone(defaults);
+    save(); location.reload();
+  });
+
+  renderClips();
+  recalc();
+  setInterval(tick, 40);
+})();
