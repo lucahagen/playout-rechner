@@ -1,7 +1,7 @@
 // Hintersetzer-Tool: Rohmaterial/Beitrag analysieren und LED-Hintersetzer vorschlagen.
 // Alles läuft lokal im Browser – Dateien werden nirgends hochgeladen.
-import * as M from "./media.js?v=20261210h";
-import * as I from "./image.js?v=20261210h";
+import * as M from "./media.js?v=20261210i";
+import * as I from "./image.js?v=20261210i";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,7 @@ const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(opts));
 // ---------- ML-Worker ----------
 function ml(msg, transfer) {
   if (!S.ml.worker) {
-    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210h", import.meta.url), { type: "module" });
+    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210i", import.meta.url), { type: "module" });
     S.ml.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") { mlProgress(m); return; }
@@ -296,7 +296,7 @@ async function analyzeImageSource(src) {
   const g = grayOf(c);
   const shot = {
     id: `${src.id}-0`, src, role: "foto", a: 0, b: 0, t: 0, len: 0, thumb: c.toDataURL("image/jpeg", 0.85),
-    sharp: M.lapVar(g.g, g.w, g.h), bright: g.mean, motion: 0, text: "", speech: 0, db: -90, still: true, idx: 0,
+    sharp: M.lapVar(g.g, g.w, g.h), bright: g.mean, motion: 0, text: "", speech: 0, db: -90, still: true, idx: 0, sig: sigOf(c),
   };
   src.shots = [shot]; S.shots.push(shot);
   if (await ensureClip()) { setState(src, "erkenne Bildinhalt", 0.6); shot.emb = await embed(c); }
@@ -309,6 +309,54 @@ function grayOf(c) {
   const g = new Float32Array(w * h); let s = 0;
   for (let i = 0, j = 0; i < d.length; i += 4, j++) { g[j] = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; s += g[j]; }
   return { g, w, h, mean: s / (w * h) / 255 };
+}
+
+// Kleine Bildsignatur (64×36 Graustufen + Farbhistogramm) für Ähnlichkeit und Insert-Erkennung.
+const SGW = 64, SGH = 36;
+function sigOf(canvas) {
+  const c = document.createElement("canvas"); c.width = SGW; c.height = SGH;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(canvas, 0, 0, SGW, SGH);
+  const d = x.getImageData(0, 0, SGW, SGH).data;
+  const g = new Float32Array(SGW * SGH), h = new Float32Array(24);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    g[j] = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    h[d[i] >> 5]++; h[8 + (d[i + 1] >> 5)]++; h[16 + (d[i + 2] >> 5)]++;
+  }
+  for (let i = 0; i < 24; i++) h[i] /= SGW * SGH;
+  return { g, h };
+}
+function staticBand(a, b) {
+  let rest = 0, n = 0;
+  for (let y = 2; y < 22; y++) for (let x = 0; x < SGW; x++) { rest += Math.abs(a.g[y * SGW + x] - b.g[y * SGW + x]); n++; }
+  rest /= n;
+  if (rest < 14) return false; // Bilder zu ähnlich, kein Schnitt erkennbar
+  for (let y0 = 20; y0 <= 33; y0++) {
+    const y1 = y0 + 3;
+    let run = 0;
+    for (let bx = 0; bx < 16; bx++) {
+      let diff = 0, m = 0, m2 = 0, k = 0;
+      for (let y = y0; y < y1; y++) for (let x = bx * 4; x < bx * 4 + 4; x++) {
+        const i = y * SGW + x; diff += Math.abs(a.g[i] - b.g[i]); m += a.g[i]; m2 += a.g[i] * a.g[i]; k++;
+      }
+      diff /= k; m /= k; const sd = Math.sqrt(Math.max(0, m2 / k - m * m));
+      if (diff < rest * 0.25 && diff < 10 && sd > 18) { if (++run >= 4) return true; } else run = 0;
+    }
+  }
+  return false;
+}
+// Wie ähnlich sehen sich zwei Einstellungen? 0 = ganz anders, 1 = gleich.
+function similarity(a, b) {
+  let vis = 0;
+  if (a.sig && b.sig) {
+    let d = 0; for (let i = 0; i < a.sig.g.length; i++) d += Math.abs(a.sig.g[i] - b.sig.g[i]);
+    d /= a.sig.g.length * 255;
+    let hd = 0; for (let i = 0; i < 24; i++) hd += Math.abs(a.sig.h[i] - b.sig.h[i]);
+    hd /= 6;
+    vis = 1 - Math.min(1, 0.5 * d * 3 + 0.5 * hd * 1.6);
+  }
+  if (a.emb && b.emb) return Math.max(vis * 0.8, clamp((cos(a.emb, b.emb) - 0.7) / 0.25, 0, 1));
+  return vis;
 }
 
 async function embed(canvas) {
@@ -363,11 +411,19 @@ async function analyzeVideo(src) {
     ts.forEach((t) => cand.push({ sh, t }));
   });
   const frames = await M.grabFrames(playUrl, cand.map((c) => c.t), 640);
-  frames.forEach((f, i) => {
-    const sh = cand[i].sh;
+  const fr = frames.map((f, i) => {
     const g = grayOf(f.canvas);
-    const sharp = M.lapVar(g.g, g.w, g.h);
-    if (!sh.best || sharp > sh.best.sharp) sh.best = { t: f.t, sharp, canvas: f.canvas, bright: g.mean };
+    return { sh: cand[i].sh, t: f.t, canvas: f.canvas, sharp: M.lapVar(g.g, g.w, g.h), bright: g.mean, sig: sigOf(f.canvas), ov: false };
+  });
+  // Inserts/Bauchbinden/Credits: Schrift im unteren Drittel bleibt über einen Schnitt stehen, der Rest ändert sich.
+  for (let i = 0; i < fr.length; i++) for (let j = i + 1; j < fr.length && fr[j].t - fr[i].t < 12; j++) {
+    if (fr[j].sh === fr[i].sh) continue;
+    if (staticBand(fr[i].sig, fr[j].sig)) { fr[i].ov = true; fr[j].ov = true; }
+  }
+  fr.forEach((f) => {
+    const sh = f.sh;
+    const better = !sh.best || (sh.best.ov && !f.ov) || (sh.best.ov === f.ov && f.sharp > sh.best.sharp);
+    if (better) sh.best = f;
   });
 
   src.shots = shots.map((sh, i) => {
@@ -376,7 +432,7 @@ async function analyzeVideo(src) {
     return {
       id: `${src.id}-${i}`, src, role: src.role, idx: i, a: sh.a, b: sh.b, len: sh.b - sh.a, t: sh.best.t,
       thumb: sh.best.canvas.toDataURL("image/jpeg", 0.85), canvas: sh.best.canvas,
-      sharp: sh.best.sharp, bright: sh.best.bright, motion, text: "", speech: 0,
+      sharp: sh.best.sharp, bright: sh.best.bright, motion, text: "", speech: 0, sig: sh.best.sig, overlay: sh.best.ov,
       db: src.levels ? meanDb(src.levels, sh.a, sh.b) : -90,
     };
   });
@@ -503,6 +559,7 @@ function quality(sh) {
   // Interviews/O-Töne ausschließen
   if (sh.speech > 0.5 && c && c.good < 0.45) { q -= 0.45; why.push("O-Ton/Interview"); }
   else if (sh.speech > 0.6 && sh.role === "beitrag") { q -= 0.15; }
+  if (sh.overlay) { q -= 0.6; why.push("Schrift/Insert im Bild"); }
   if (sh.bright < 0.12) { q -= 0.4; why.push("zu dunkel"); }
   if (sh.sharpN < 0.15) { q -= 0.25; why.push("unscharf"); }
   if (sh.len && sh.len < 0.8) { q -= 0.15; why.push("sehr kurz"); }
@@ -650,8 +707,19 @@ async function recommend(again) {
     parts = splitModeration(opts.text, n, D);
     const chosen = [];
     parts.forEach((part, i) => {
+      // Abwechslung: ähnliche Motive oder Nachbar-Einstellungen derselben Szene stark abwerten.
       const list = candidatesFor(part, i, parts.length, opts.text, rnd, noise)
-        .filter((c) => !chosen.some((x) => x.sh === c.sh || (x.sh.emb && c.sh.emb && cos(x.sh.emb, c.sh.emb) > 0.9)));
+        .filter((c) => !chosen.some((x) => x.sh === c.sh))
+        .map((c) => {
+          let pen = 0;
+          chosen.forEach((x) => {
+            const sim = similarity(x.sh, c.sh);
+            pen = Math.max(pen, sim > 0.55 ? (sim - 0.55) * 1.6 : 0);
+            if (x.sh.src === c.sh.src && Math.abs(x.sh.idx - c.sh.idx) <= 1) pen = Math.max(pen, 0.25);
+          });
+          return pen ? { ...c, score: c.score - pen, reasons: c.reasons } : c;
+        })
+        .sort((a, b) => b.score - a.score);
       if (!list.length) return;
       chosen.push(list[0]);
       picks.push({ part, c: list[0], alts: list.slice(1, 9), man: { ...I.MANUAL0 } });
