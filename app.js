@@ -254,6 +254,10 @@
     const F = fps();
     const now = nowFrames();
     renderClock(now, F);
+    const onAir = tab === "kompakt"
+      ? !!(current && current.events.some((e) => now >= e.onAir && now < e.end))
+      : !!(vh && now >= vh.result && now < vh.end);
+    $("tally").classList.toggle("live", onAir);
 
     const next = $("next");
     const acts = actions();
