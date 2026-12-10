@@ -1,7 +1,7 @@
 // Hintersetzer-Tool: Rohmaterial/Beitrag analysieren und LED-Hintersetzer vorschlagen.
 // Alles läuft lokal im Browser – Dateien werden nirgends hochgeladen.
-import * as M from "./media.js?v=20261210j";
-import * as I from "./image.js?v=20261210j";
+import * as M from "./media.js?v=20261210k";
+import * as I from "./image.js?v=20261210k";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,7 @@ const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(opts));
 // ---------- ML-Worker ----------
 function ml(msg, transfer) {
   if (!S.ml.worker) {
-    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210j", import.meta.url), { type: "module" });
+    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210k", import.meta.url), { type: "module" });
     S.ml.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") { mlProgress(m); return; }
@@ -211,7 +211,7 @@ function lenInfo() {
 }
 
 // ---------- Dateien ----------
-const VIDEO_EXT = /\.(mp4|m4v|mov|mxf|mts|m2ts|avi|mkv|webm|mpg|mpeg)$/i;
+const VIDEO_EXT = /\.(mp4|m4v|mov|mxf|mts|m2ts|ts|avi|mkv|webm|mpg|mpeg)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|bmp|gif|avif)$/i;
 let srcId = 0;
 function addFiles(files, dropRole = "roh") {
@@ -396,7 +396,15 @@ async function analyzeVideo(src) {
   src.playUrl = playUrl;
 
   setState(src, "erkenne Schnitte", 0.35);
-  const samples = await M.sampleVideo(playUrl, info.dur, (p) => setState(src, "erkenne Schnitte", 0.35 + 0.25 * p));
+  let samples;
+  try {
+    samples = await withTimeout(M.scanVideo(src, (t) => setState(src, "erkenne Schnitte", 0.35 + 0.25 * Math.min(1, t / (info.dur || 1)))), Math.max(240000, info.dur * 4000), "zu langsam");
+    if (samples.length < 2) throw new Error("keine Bilder");
+  } catch (e) {
+    console.warn("scan", e); M.resetFF(); src.ffPath = null;
+    samples = await M.sampleVideo(playUrl, info.dur, (p) => setState(src, "erkenne Schnitte", 0.35 + 0.25 * p));
+  }
+  if (!(info.dur > 0)) info.dur = samples[samples.length - 1].t + 0.2;
   const shots = detectShots(samples, info.dur);
 
   setState(src, "lese Ton", 0.6);
@@ -489,12 +497,21 @@ function detectShots(samples, dur) {
     }
   }
   const b = [0, ...cuts, dur];
-  const shots = [];
+  let shots = [];
   for (let i = 0; i < b.length - 1; i++) {
     const a = b[i], e = b[i + 1];
     if (e - a < 0.6 && shots.length) { shots[shots.length - 1].b = e; continue; }
     shots.push({ a, b: e });
   }
+  // Lange Einstellungen (Rohmaterial, Schwenks) in Abschnitte von ca. 5 s teilen, damit mehrere Bilder zur Wahl stehen.
+  const split = [];
+  shots.forEach((sh) => {
+    const L = sh.b - sh.a;
+    if (L <= 9) { split.push(sh); return; }
+    const n = Math.round(L / 5);
+    for (let k = 0; k < n; k++) split.push({ a: sh.a + L * k / n, b: sh.a + L * (k + 1) / n, cont: k > 0 });
+  });
+  shots = split;
   // Schwarz-/Leerbilder am Rand nicht als Einstellung zählen
   return shots.filter((sh) => {
     const ss = samples.filter((s) => s.t >= sh.a && s.t <= sh.b);

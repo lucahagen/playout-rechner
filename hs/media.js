@@ -88,6 +88,48 @@ export async function remux(src) {
   });
 }
 
+// Ganze Datei mit ffmpeg dekodieren (6 Bilder/s, 64×36) – zuverlässige Schnitterkennung,
+// unabhängig vom Videoplayer des Browsers. Liefert dieselbe Struktur wie sampleVideo.
+export async function scanVideo(src, onProgress) {
+  const p = await mount(src);
+  const W = 64, H = 36, FPS = 6;
+  return serial(async () => {
+    const f = await getFF();
+    const out = "/scan" + mountId + ".rgb";
+    await run(["-hide_banner", "-i", p, "-an", "-map", "0:v:0",
+      "-vf", `fps=${FPS},scale=${W}:${H}:flags=area,format=rgb24`, "-f", "rawvideo", "-y", out],
+      (l) => { const m = l.match(/time=(\d+:\d+:[\d.]+)/); if (m && onProgress) onProgress(hms(m[1])); });
+    const data = await f.readFile(out);
+    await f.deleteFile(out);
+    const fsz = W * H * 3, n = Math.floor(data.length / fsz);
+    const samples = [];
+    let prev = null;
+    for (let k = 0; k < n; k++) {
+      const g = new Float32Array(W * H), hist = new Float32Array(24);
+      let sum = 0;
+      for (let i = 0, j = k * fsz; i < W * H; i++, j += 3) {
+        const r = data[j], gg = data[j + 1], b = data[j + 2];
+        const y = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        g[i] = y; sum += y; hist[r >> 5]++; hist[8 + (gg >> 5)]++; hist[16 + (b >> 5)]++;
+      }
+      for (let i = 0; i < 24; i++) hist[i] /= W * H;
+      let diff = 0, hd = 0;
+      if (prev) {
+        for (let i = 0; i < g.length; i++) diff += Math.abs(g[i] - prev.g[i]);
+        diff /= g.length * 255;
+        for (let i = 0; i < 24; i++) hd += Math.abs(hist[i] - prev.hist[i]);
+        hd /= 6;
+      }
+      const s = { t: k / FPS, bright: sum / (W * H) / 255, sharp: lapVar(g, W, H), diff, hd, g, hist };
+      samples.push(s);
+      if (prev) { delete prev.g; delete prev.hist; }
+      prev = s;
+    }
+    if (prev) { delete prev.g; delete prev.hist; }
+    return samples;
+  });
+}
+
 // Kleines Vorschauvideo aus Keyframes (für Formate, die der Browser nicht abspielen kann, z. B. MXF).
 export async function makeProxy(src, onProgress) {
   const p = await mount(src);
