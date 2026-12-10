@@ -445,7 +445,7 @@
     if (internLoaded) return;
     internLoaded = true;
     $("hsLock").hidden = true;
-    import("./hs/hs.js?v=20261210i").then((m) => m.init()).catch((e) => {
+    import("./hs/hs.js?v=20261210j").then((m) => m.init()).catch((e) => {
       $("hsApp").textContent = "Konnte nicht geladen werden: " + e.message;
     });
   }

@@ -1,7 +1,7 @@
 // Hintersetzer-Tool: Rohmaterial/Beitrag analysieren und LED-Hintersetzer vorschlagen.
 // Alles läuft lokal im Browser – Dateien werden nirgends hochgeladen.
-import * as M from "./media.js?v=20261210i";
-import * as I from "./image.js?v=20261210i";
+import * as M from "./media.js?v=20261210j";
+import * as I from "./image.js?v=20261210j";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,7 @@ const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(opts));
 // ---------- ML-Worker ----------
 function ml(msg, transfer) {
   if (!S.ml.worker) {
-    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210i", import.meta.url), { type: "module" });
+    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210j", import.meta.url), { type: "module" });
     S.ml.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") { mlProgress(m); return; }
@@ -560,6 +560,13 @@ function quality(sh) {
   if (sh.speech > 0.5 && c && c.good < 0.45) { q -= 0.45; why.push("O-Ton/Interview"); }
   else if (sh.speech > 0.6 && sh.role === "beitrag") { q -= 0.15; }
   if (sh.overlay) { q -= 0.6; why.push("Schrift/Insert im Bild"); }
+  if (c && c.good < 0.4 && c.worst) {
+    const w = c.worst;
+    if (/presenter|studio/.test(w)) { q -= 0.5; why.push("Studio/Moderation"); }
+    else if (/interview|microphone/.test(w)) { q -= 0.4; why.push("Interview"); }
+    else if (/screen|document|chart|test pattern|black/.test(w)) { q -= 0.35; why.push("Bildschirm/Text"); }
+    else if (/child/.test(w)) { q -= 0.3; why.push("Kind in Nahaufnahme"); }
+  }
   if (sh.bright < 0.12) { q -= 0.4; why.push("zu dunkel"); }
   if (sh.sharpN < 0.15) { q -= 0.25; why.push("unscharf"); }
   if (sh.len && sh.len < 0.8) { q -= 0.15; why.push("sehr kurz"); }
@@ -643,7 +650,7 @@ function candidatesFor(part, partIdx, nParts, whole, rnd, noise) {
     let facePen = 0;
     if (c && !hasName && c.face > 26) facePen = 0.12; // Gesichter nur, wenn Person genannt
     const score = 0.42 * q + 0.22 * topic + 0.16 * (ts ? ts.s : 0) + 0.08 * pos + 0.07 * shape - facePen
-      - (used.get(sh.id) || 0) * 0.18 + noise * (rnd() - 0.5);
+      + noise * (rnd() - 0.5);
     const reasons = [];
     if (ts && ts.hits && ts.hits.length) reasons.push("im Ton: " + ts.hits.slice(0, 3).join(", "));
     if (tp != null && topic > 0.6) reasons.push("passt zum Thema");
@@ -653,12 +660,22 @@ function candidatesFor(part, partIdx, nParts, whole, rnd, noise) {
     if (sh.inBeitrag) reasons.push("auch im Beitrag");
     return { sh, score, q, reasons, warn: why };
   });
-  return list.sort((a, b) => b.score - a.score);
+  return usable(list).sort((a, b) => b.score - a.score);
+}
+
+// Nur brauchbare Einstellungen; bei „Neue Empfehlung“ schon gezeigte ausschließen.
+function usable(list) {
+  const bestQ = Math.max(0, ...list.map((c) => c.q));
+  const good = list.filter((c) => !c.warn.length && c.q >= Math.max(0.2, bestQ * 0.6));
+  const fresh = good.filter((c) => !S.history.has(c.sh.id));
+  if (fresh.length) return fresh.concat(good.filter((c) => S.history.has(c.sh.id)).map((c) => ({ ...c, score: c.score - 1 })));
+  if (good.length) { S.history.clear(); return good; }
+  return list;
 }
 
 function videoCandidates(D, whole, rnd, noise) {
   const kws = keywords(whole), topics = topicMatch(whole);
-  return S.shots.filter((sh) => !sh.still && sh.src.kind === "video").map((sh) => {
+  const vc = S.shots.filter((sh) => !sh.still && sh.src.kind === "video").map((sh) => {
     const usable = sh.len - 0.4;
     let speed = 1;
     if (usable < D) { if (!opts.slowmo) return null; speed = Math.floor(usable / D * 20) / 20; if (speed < 0.5) return null; }
@@ -671,14 +688,15 @@ function videoCandidates(D, whole, rnd, noise) {
     const db = lv ? meanDb(lv, a, a + len) : -90;
     const atmo = (db > -50 && db < -10 ? 1 : db > -60 ? 0.4 : 0) * (1 - sh.speech);
     const score = 0.38 * q + 0.15 * (tp == null ? 0.5 : clamp((tp - 0.2) / 0.1, 0, 1)) + 0.12 * (ts ? ts.s : 0) + 0.22 * atmo + 0.13 * speed
-      - (S.history.get(sh.id) || 0) * 0.18 + noise * (rnd() - 0.5);
+      + noise * (rnd() - 0.5);
     const reasons = [];
     if (atmo > 0.6) reasons.push("Atmo vorhanden"); else if (lv) reasons.push("wenig Atmo");
     if (speed < 1) reasons.push(`Zeitlupe ${Math.round(speed * 100)} %`);
     if (sh.motion < 0.03) reasons.push("ruhig");
     if (ts && ts.hits && ts.hits.length) reasons.push("im Ton: " + ts.hits.slice(0, 3).join(", "));
     return { sh, score, q, reasons, warn: why, video: { a, len, speed } };
-  }).filter(Boolean).sort((a, b) => b.score - a.score);
+  }).filter(Boolean);
+  return usable(vc).sort((a, b) => b.score - a.score);
 }
 
 // ---------- Empfehlung ----------
@@ -691,7 +709,7 @@ async function recommend(again) {
   }
   const L = modLen();
   const D = Math.max(3, L.sec || 15);
-  const rnd = rand(S.seed + 1), noise = again ? 0.14 : 0;
+  const rnd = rand(S.seed + 1), noise = again ? 0.04 : 0;
   let mode = opts.mode;
   if (mode === "auto" && D <= 6 && S.shots.some((s) => !s.still)) mode = "video"; // Meldung mit Film
   const picks = [];
