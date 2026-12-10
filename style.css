@@ -4,8 +4,8 @@
   --field: #08080a;
   --line: #222226;
   --text: #ededee;
-  --muted: #8a8a90;
-  --dim: #55555b;
+  --muted: #a3a3aa;
+  --dim: #7a7a82;
   --orf: #d32822;
   --accent: #4a90e2;
   --green: #3fb950;
@@ -39,7 +39,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 24px; }
 .next { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; margin-bottom: 24px; overflow: hidden; }
 .next .next-label { color: var(--text); }
 .next-body { text-align: center; padding: 4px 16px 18px; }
-.next-countdown { font-size: clamp(64px, 12vw, 136px); font-weight: 300; line-height: 1.05; letter-spacing: -0.02em; }
+.next-countdown { font-size: clamp(64px, 12vw, 136px); font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; }
 .next-countdown .ff { color: var(--dim); font-size: 0.4em; letter-spacing: 0; }
 .next-at { color: var(--muted); font-size: 15px; min-height: 1.4em; }
 .progress { height: 3px; background: var(--line); }
@@ -120,7 +120,7 @@ button:disabled { opacity: .3; cursor: default; }
 .warn.bad { color: var(--red); }
 
 /* V Heute */
-.vh-big { font-size: clamp(44px, 7vw, 64px); font-weight: 300; text-align: center; padding: 4px 0 14px; }
+.vh-big { font-size: clamp(44px, 7vw, 64px); font-weight: 500; text-align: center; padding: 4px 0 14px; }
 .calc { width: 100%; border-collapse: collapse; font-size: 15px; }
 .calc td { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .calc td:first-child { color: var(--muted); }
@@ -198,7 +198,7 @@ button:disabled { opacity: .3; cursor: default; }
 .tc-actions { display: flex; gap: 8px; margin-top: 8px; }
 .tc-total { display: flex; flex-direction: column; align-items: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tc-total span { font-size: 12px; color: var(--muted); align-self: flex-start; }
-.tc-total b { font-size: clamp(32px, 6vw, 48px); font-weight: 300; font-variant-numeric: tabular-nums; }
+.tc-total b { font-size: clamp(32px, 6vw, 48px); font-weight: 500; font-variant-numeric: tabular-nums; }
 .tc-total b.neg { color: var(--red); }
 .tc-total small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
 
@@ -217,3 +217,9 @@ body.fs .fs-clock { display: block; margin-top: 3vh; color: var(--dim); font-siz
 body.fs .progress { height: 6px; }
 body.fs .next-countdown.has-hours { font-size: min(15.5vw, 52vh); }
 @media (max-width: 600px) { .next-countdown.has-hours { font-size: 15vw; } }
+
+/* Lesbarkeit: Beschriftungen kräftiger */
+.field > span, .strip, .tl-head, .sum-item span, .tc-total span, .opts summary { font-weight: 600; }
+.hint, .help, .tl-left, .next-at, .tl-text small, .link-desc, .tc-total small, .foot { font-weight: 500; }
+.hint { font-size: 12px; }
+.tabs a { font-weight: 600; }
