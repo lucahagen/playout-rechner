@@ -19,6 +19,7 @@
     <nav class="tabs">
       <a href="#kompakt" data-tab="kompakt">V Heute kompakt</a>
       <a href="#vheute" data-tab="vheute">V Heute</a>
+      <a href="#tc" data-tab="tc">Timecode</a>
       <a href="#links" data-tab="links">Links</a>
     </nav>
     <div class="clock" title="Aktuelle Uhrzeit (inkl. Uhr-Korrektur)">
@@ -32,11 +33,15 @@
     <section class="next" id="next">
       <div class="strip">
         <span>Nächste Aktion</span>
-        <span class="next-label" id="nextLabel">Zeiten eintragen</span>
+        <span class="strip-right">
+          <span class="next-label" id="nextLabel">Zeiten eintragen</span>
+          <button type="button" class="fs-btn" id="fsBtn" title="Vollbild (F)">Vollbild</button>
+        </span>
       </div>
       <div class="next-body">
         <div class="next-countdown" id="nextCountdown">--:--</div>
         <div class="next-at" id="nextAt">&nbsp;</div>
+        <div class="fs-clock" id="fsClock"></div>
       </div>
       <div class="progress"><div class="bar" id="progressBar"></div></div>
     </section>
@@ -98,7 +103,8 @@
             </details>
 
             <p class="help">
-              Nur Ziffern tippen – 193012 wird 19:30:12, Länge 530 wird 5:30.
+              Nur Ziffern tippen – 193012 wird 19:30:12, Länge 530 wird 5:30.<br />
+              Start leer lassen und nur Out eintragen = rückwärts rechnen (spätester Start).
             </p>
           </div>
         </section>
@@ -151,6 +157,49 @@
       </div>
     </div>
 
+    <!-- ===== Timecode ===== -->
+    <div class="page" id="page-tc" hidden>
+      <div class="grid">
+        <section class="panel">
+          <div class="strip"><span>Timecodes addieren / abziehen</span></div>
+          <div class="panel-body">
+            <div id="tcRows" class="tc-rows"></div>
+            <div class="tc-actions">
+              <button type="button" id="tcAdd">+ Zeile</button>
+              <button type="button" id="tcClear">Leeren</button>
+            </div>
+            <div class="tc-total">
+              <span>Summe</span>
+              <b id="tcTotal">00:00:00:00</b>
+              <small id="tcTotalInfo"></small>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="strip"><span>In / Out → Länge</span></div>
+          <div class="panel-body">
+            <div class="row2">
+              <label class="field">
+                <span>TC In</span>
+                <input id="tcIn" inputmode="numeric" autocomplete="off" placeholder="10:00:00:00" />
+                <small class="hint" data-for="tcIn"></small>
+              </label>
+              <label class="field">
+                <span>TC Out</span>
+                <input id="tcOut" inputmode="numeric" autocomplete="off" placeholder="10:05:30:12" />
+                <small class="hint" data-for="tcOut"></small>
+              </label>
+            </div>
+            <div class="tc-total">
+              <span>Länge</span>
+              <b id="tcLen">--:--:--:--</b>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- ===== Links ===== -->
     <div class="page" id="page-links" hidden>
       <section class="panel links-panel">
@@ -182,6 +231,15 @@
   </main>
 
   <footer class="foot">Internes Arbeitstool · kein offizielles ORF-Angebot</footer>
+
+  <template id="tcTpl">
+    <div class="tc-row">
+      <button type="button" class="icon tc-op" title="Plus / Minus umschalten">+</button>
+      <input class="tc-val" inputmode="numeric" autocomplete="off" placeholder="5:30" />
+      <button type="button" class="icon del" title="Entfernen">×</button>
+      <small class="hint tc-hint"></small>
+    </div>
+  </template>
 
   <template id="clipTpl">
     <div class="clip">

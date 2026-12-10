@@ -18,12 +18,16 @@
     vhEnd: "",
     vhWetter: "",
     vhExtra: "13",
+    tcRows: [{ op: "+", val: "" }, { op: "+", val: "" }],
+    tcIn: "",
+    tcOut: "",
   };
 
   let state = load();
   let current = null; // letztes Rechenergebnis (kompakt)
   let vh = null; // Ergebnis V Heute
-  const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links" }[location.hash] || "kompakt");
+  const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links", "#tc": "tc" }[location.hash] || "kompakt");
+  const hasCountdown = (t) => t === "kompakt" || t === "vheute";
   let tab = tabFromHash();
 
   function load() {
@@ -117,7 +121,7 @@
   // ---------- Rechnen ----------
   function recalc() {
     const F = fps();
-    const start = parseTime(state.start, F);
+    let start = parseTime(state.start, F);
     const out = state.out.trim() ? parseTime(state.out, F) : null;
 
     setHint(document.querySelector('[data-for="start"]'),
@@ -138,6 +142,16 @@
     });
 
     const preroll = Math.max(0, parseInt(state.preroll, 10) || 0);
+
+    // Rückwärts: kein Start, aber Out -> spätester Start = Out − alle Clips
+    if (!state.start.trim() && out != null && clipsOk) {
+      const day = 24 * 3600 * F;
+      start = (((out - clips.reduce((a, c) => a + c.len, 0)) % day) + day) % day;
+      setHint(document.querySelector('[data-for="start"]'), "← berechnet: " + fmt(start, F) + " (spätester Start)", false);
+      $("start").placeholder = fmt(start, F, { noFrames: start % F === 0 });
+    } else {
+      $("start").placeholder = "19:20:00";
+    }
 
     if (start == null || !clipsOk || (state.out.trim() && out == null)) {
       current = null;
@@ -260,7 +274,8 @@
       ? !!(current && current.events.some((e) => now >= e.onAir && now < e.end))
       : !!(vh && now >= vh.result && now < vh.end);
     if ($("tally")) $("tally").classList.toggle("live", onAir);
-    if (tab === "links") return;
+    if ($("fsClock")) $("fsClock").textContent = fmt(now, F, { wrap: true });
+    if (!hasCountdown(tab)) return;
 
     const next = $("next");
     const acts = actions();
@@ -292,6 +307,7 @@
       $("nextLabel").textContent = a.label;
       const cd = fmt(left, F, { short: true });
       $("nextCountdown").innerHTML = `${cd.slice(0, -3)}<span class="ff">${cd.slice(-3)}</span>`;
+      $("nextCountdown").classList.toggle("has-hours", cd.length > 9);
       $("nextAt").textContent =
         `um ${fmt(a.at, F, { wrap: true })}` + (running ? ` · läuft: ${running.name}, Rest ${fmt(running.end - now, F, { short: true })}` : "");
       $("progressBar").style.width = (frac * 100).toFixed(2) + "%";
@@ -395,12 +411,100 @@
   function showTab(t) {
     tab = t;
     document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + t));
-    $("next").hidden = t === "links";
+    $("next").hidden = !hasCountdown(t);
+    if (!hasCountdown(t)) setFullscreen(false);
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === t));
     lastBeep = null;
     tick(true);
   }
   window.addEventListener("hashchange", () => showTab(tabFromHash()));
+
+  // ---------- Timecode-Rechner ----------
+  function attachTcMask(el, kind) { attachMask(el, kind); }
+
+  function renderTcRows() {
+    const box = $("tcRows");
+    box.innerHTML = "";
+    state.tcRows.forEach((r, i) => {
+      const node = $("tcTpl").content.firstElementChild.cloneNode(true);
+      const op = node.querySelector(".tc-op");
+      const val = node.querySelector(".tc-val");
+      op.textContent = r.op === "-" ? "−" : "+";
+      op.classList.toggle("minus", r.op === "-");
+      val.value = r.val;
+      op.addEventListener("click", () => { r.op = r.op === "-" ? "+" : "-"; save(); renderTcRows(); });
+      attachTcMask(val, "dur");
+      val.addEventListener("input", () => { r.val = val.value; save(); recalcTc(); });
+      val.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); addTcRow(); }
+      });
+      node.querySelector(".del").addEventListener("click", () => {
+        state.tcRows.splice(i, 1);
+        if (!state.tcRows.length) state.tcRows.push({ op: "+", val: "" });
+        save(); renderTcRows();
+      });
+      box.appendChild(node);
+    });
+    recalcTc();
+  }
+  function addTcRow() {
+    state.tcRows.push({ op: "+", val: "" });
+    save(); renderTcRows();
+    const inputs = document.querySelectorAll("#tcRows .tc-val");
+    inputs[inputs.length - 1].focus();
+  }
+
+  function recalcTc() {
+    const F = fps();
+    let sum = 0, n = 0;
+    document.querySelectorAll("#tcRows .tc-row").forEach((node, i) => {
+      const r = state.tcRows[i];
+      const v = parseDuration(r.val, F);
+      const hint = node.querySelector(".tc-hint");
+      if (!r.val.trim()) setHint(hint, "", false);
+      else if (v == null) setHint(hint, "Ungültig", true);
+      else { setHint(hint, "= " + fmt(v, F), false); sum += r.op === "-" ? -v : v; n++; }
+    });
+    $("tcTotal").textContent = fmt(sum, F);
+    $("tcTotal").classList.toggle("neg", sum < 0);
+    const abs = Math.abs(sum);
+    $("tcTotalInfo").textContent = n ? `${Math.floor(abs / F)} s ${abs % F} fr · ${abs} Frames` : "";
+
+    const tin = parseTime(state.tcIn, F), tout = parseTime(state.tcOut, F);
+    setHint(document.querySelector('[data-for="tcIn"]'), !state.tcIn.trim() ? "" : tin == null ? "Ungültig" : "= " + fmt(tin, F), tin == null && state.tcIn.trim());
+    setHint(document.querySelector('[data-for="tcOut"]'), !state.tcOut.trim() ? "" : tout == null ? "Ungültig" : "= " + fmt(tout, F), tout == null && state.tcOut.trim());
+    if (tin != null && tout != null) {
+      let len = tout - tin;
+      if (len < 0) len += 24 * 3600 * F; // über Mitternacht
+      $("tcLen").textContent = fmt(len, F);
+    } else $("tcLen").textContent = "--:--:--:--";
+  }
+
+  function bindTc(id) {
+    const el = $(id);
+    el.value = state[id];
+    attachMask(el, "time");
+    el.addEventListener("input", () => { state[id] = el.value; save(); recalcTc(); });
+  }
+
+  // ---------- Vollbild-Countdown ----------
+  function setFullscreen(on) {
+    document.body.classList.toggle("fs", on);
+    $("fsBtn").textContent = on ? "Schließen" : "Vollbild";
+    const d = document;
+    try {
+      if (on && !d.fullscreenElement && d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {});
+      if (!on && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {});
+    } catch (_) {}
+    keepAwake();
+  }
+  $("fsBtn").addEventListener("click", () => setFullscreen(!document.body.classList.contains("fs")));
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFullscreen(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, select, textarea")) return;
+    if (e.key === "f" || e.key === "F") { if (hasCountdown(tab)) setFullscreen(!document.body.classList.contains("fs")); }
+    if (e.key === "Escape") setFullscreen(false);
+  });
 
   // ---------- Init ----------
   bindInput("start", "start");
@@ -427,6 +531,18 @@
   bindVh("vhWetter");
   bindVh("vhExtra");
   $("fps").addEventListener("input", recalcVh);
+
+  $("tcAdd").addEventListener("click", addTcRow);
+  $("tcClear").addEventListener("click", () => {
+    state.tcRows = [{ op: "+", val: "" }, { op: "+", val: "" }];
+    state.tcIn = state.tcOut = "";
+    $("tcIn").value = $("tcOut").value = "";
+    save(); renderTcRows();
+  });
+  bindTc("tcIn");
+  bindTc("tcOut");
+  $("fps").addEventListener("input", recalcTc);
+  renderTcRows();
 
   renderClips();
   recalc();

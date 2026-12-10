@@ -3,6 +3,10 @@
 Zwei Bereiche (Tabs oben):
 - **V Heute kompakt** – Play-Zeiten für Sendung + Trailer (siehe unten)
 - **V Heute** – Ende − (Wetter-Länge + 13 s Zuschlag) = Ergebnis-Zeit, mit Countdown
+- **Timecode** – Timecodes addieren/abziehen, In/Out → Länge
+- **Links** – Stockfoto- und Video-Quellen
+
+Countdown mit „Vollbild“ (oder Taste F) groß anzeigen. Bei V Heute kompakt Start leer lassen = rückwärts rechnen ab Out.
 
 Kleiner Web-Rechner für manuelles Playout (z.B. Sendung + Trailer): Start-Zeit, Out-Zeit und Clip-Längen eintragen – die Seite rechnet aus, **wann welcher Clip auf Play muss**, zeigt einen großen Live-Countdown bis zur nächsten Aktion und den Puffer bis Out.
 

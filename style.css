@@ -188,3 +188,32 @@ button:disabled { opacity: .3; cursor: default; }
   .link-url { display: none; }
   .link { padding: 14px 12px; }
 }
+
+/* ---------- Timecode-Rechner ---------- */
+.tc-rows { display: flex; flex-direction: column; gap: 6px; }
+.tc-row { display: grid; grid-template-columns: 44px 1fr 40px; gap: 6px; align-items: center; }
+.tc-row .hint { grid-column: 2 / -1; margin-top: -2px; }
+.tc-op { height: 44px; font-size: 20px; color: var(--green); }
+.tc-op.minus { color: var(--red); }
+.tc-actions { display: flex; gap: 8px; margin-top: 8px; }
+.tc-total { display: flex; flex-direction: column; align-items: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tc-total span { font-size: 12px; color: var(--muted); align-self: flex-start; }
+.tc-total b { font-size: clamp(32px, 6vw, 48px); font-weight: 300; font-variant-numeric: tabular-nums; }
+.tc-total b.neg { color: var(--red); }
+.tc-total small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Vollbild ---------- */
+.strip-right { display: flex; align-items: center; gap: 12px; }
+.fs-btn { padding: 3px 10px; font-size: 12px; }
+.fs-clock { display: none; }
+body.fs { overflow: hidden; }
+body.fs .next { position: fixed; inset: 0; z-index: 100; margin: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; background: #000; }
+body.fs .next .strip { padding: 16px 24px; font-size: 14px; }
+body.fs .next .next-label { font-size: clamp(18px, 3vw, 36px); }
+body.fs .next-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+body.fs .next-countdown { font-size: min(24vw, 52vh); }
+body.fs .next-at { font-size: clamp(14px, 2.2vw, 28px); }
+body.fs .fs-clock { display: block; margin-top: 3vh; color: var(--dim); font-size: clamp(16px, 2.6vw, 32px); font-variant-numeric: tabular-nums; }
+body.fs .progress { height: 6px; }
+body.fs .next-countdown.has-hours { font-size: min(15.5vw, 52vh); }
+@media (max-width: 600px) { .next-countdown.has-hours { font-size: 15vw; } }
