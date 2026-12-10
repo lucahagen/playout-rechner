@@ -18,6 +18,7 @@
     vhEnd: "",
     vhWetter: "",
     vhExtra: "13",
+    fsBottom: "15",
     tcRows: [{ op: "+", val: "" }, { op: "+", val: "" }],
     tcIn: "",
     tcOut: "",
@@ -45,6 +46,10 @@
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}
 
   const fps = () => Number(state.fps) || 25;
+
+  // Jede Ziffer in eine Box fester Breite -> Uhren springen nicht
+  const mono = (str) => String(str).replace(/[0-9]|:/g, (c) => (c === ":" ? '<i class="mc">:</i>' : `<i class="md">${c}</i>`));
+  const tcHTML = (str) => `${mono(str.slice(0, -3))}<span class="ff">${mono(str.slice(-3))}</span>`;
 
   // ---------- Formular ----------
   // Beim Tippen automatisch Doppelpunkte setzen.
@@ -256,11 +261,11 @@
   let lastSec = -1;
   function renderClock(now, F) {
     const t = fmt(now, F, { wrap: true });
-    $("clockFf").textContent = t.slice(9);
+    $("clockFf").innerHTML = mono(t.slice(9));
     const sec = Math.floor(now / F);
     if (sec === lastSec) return;
     lastSec = sec;
-    $("clockHms").textContent = t.slice(0, 8);
+    $("clockHms").innerHTML = mono(t.slice(0, 8));
     const s = sec % 60;
     ringDots.forEach((d, i) => d.classList.toggle("on", i <= s));
     const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
@@ -310,7 +315,7 @@
       next.className = `next ${a.kind} ${secs <= 3 ? "imminent" : secs <= 10 ? "soon" : ""}`;
       $("nextLabel").textContent = a.label;
       const cd = fmt(left, F, { short: true });
-      $("nextCountdown").innerHTML = `${cd.slice(0, -3)}<span class="ff">${cd.slice(-3)}</span>`;
+      $("nextCountdown").innerHTML = tcHTML(cd);
       $("nextCountdown").classList.toggle("has-hours", cd.length > 9);
       $("nextAt").textContent =
         `um ${fmt(a.at, F, { wrap: true })}` + (running ? ` · läuft: ${running.name}, Rest ${fmt(running.end - now, F, { short: true })}` : "");
@@ -564,8 +569,8 @@
     if (key !== fsKey) { fsKey = key; buildFs(m, F); }
     $("fsvShow").textContent = m.show === "V Heute" ? "Vorarlberg heute" : "Vorarlberg heute kompakt";
     const t = fmt(now, F, { wrap: true });
-    $("fsvClock").textContent = t.slice(0, 8);
-    $("fsvClockFf").textContent = t.slice(9);
+    $("fsvClock").innerHTML = mono(t.slice(0, 8));
+    $("fsvClockFf").innerHTML = mono(t.slice(9));
 
     const view = $("fsView");
     const acts = m.events;
@@ -589,7 +594,7 @@
       view.className = `fsv ${a.kind} ${secs <= 3 ? "imminent" : secs <= 10 ? "soon" : ""}`;
       $("fsvLabel").textContent = a.label;
       const cd = fmt(left, F, { short: true });
-      $("fsvCount").innerHTML = `${cd.slice(0, -3)}<span class="ff">${cd.slice(-3)}</span>`;
+      $("fsvCount").innerHTML = tcHTML(cd);
       $("fsvCount").classList.toggle("has-hours", cd.length > 9);
       $("fsvAt").textContent = "um " + fmt(a.at, F, { wrap: true });
     }
@@ -631,7 +636,7 @@
       c.classList.toggle("past", d <= 0);
       const isNext = d > 0 && !nextMarked;
       if (isNext) nextMarked = true;
-      c.classList.toggle("next", isNext);
+      c.classList.toggle("is-next", isNext);
       st.textContent = d > 0 ? "in " + fmt(d, F, { short: true, noFrames: d > 60 * F }) : "erledigt";
     });
   }
@@ -665,6 +670,15 @@
   bindInput("fps", "fps");
   bindInput("backtime", "backtime", "checked");
   bindInput("beep", "beep", "checked");
+  bindInput("fsBottom", "fsBottom");
+  const applyFsBottom = () => {
+    let v = parseFloat(String(state.fsBottom).replace(",", "."));
+    if (isNaN(v)) v = 15;
+    v = Math.min(50, Math.max(0, v));
+    $("fsView").style.setProperty("--fs-bottom", v + "vh");
+  };
+  $("fsBottom").addEventListener("input", applyFsBottom);
+  applyFsBottom();
   $("beep").addEventListener("change", () => $("beep").checked && beep(880, 0.1));
   $("addClip").addEventListener("click", () => {
     state.clips.push({ name: `Clip ${state.clips.length + 1}`, len: "" });

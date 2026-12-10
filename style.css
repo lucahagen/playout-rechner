@@ -286,15 +286,15 @@ body.fs { overflow: hidden; }
 .fsv-ev { background: #0d0d0f; border: 1px solid #1c1c1f; border-top: 3px solid #2a2a2f; padding: 10px 12px; }
 .fsv-ev.play { border-top-color: #1d4d2c; }
 .fsv-ev.out { border-top-color: #1d3b5c; }
-.fsv-ev.next.play { border-top-color: var(--green); background: #0f1a12; }
-.fsv-ev.next.out { border-top-color: var(--accent); background: #0e141c; }
+.fsv-ev.is-next.play { border-top-color: var(--green); background: #0f1a12; }
+.fsv-ev.is-next.out { border-top-color: var(--accent); background: #0e141c; }
 .fsv-ev.past { opacity: .35; }
 .fsv-ev-time { font-size: clamp(16px, 1.7vw, 24px); font-weight: 600; font-variant-numeric: tabular-nums; }
 .fsv-ev-label { font-weight: 600; font-size: 14px; margin-top: 2px; }
 .fsv-ev.play .fsv-ev-label { color: var(--green); }
 .fsv-ev.out .fsv-ev-label { color: var(--accent); }
 .fsv-ev-state { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 4px; }
-.fsv-ev.next .fsv-ev-state { color: var(--text); font-weight: 600; }
+.fsv-ev.is-next .fsv-ev-state { color: var(--text); font-weight: 600; }
 
 @media (max-width: 600px) {
   .fsv { padding: 0 14px 14px; grid-template-rows: auto 1fr auto auto auto; }
@@ -313,3 +313,34 @@ body.fs { overflow: hidden; }
 /* Uhren etwas weniger fett */
 .next-countdown, .vh-big, .tc-total b, .fsv-count { font-weight: 600; }
 .clock-time, .fsv-clock { font-weight: 500; }
+
+/* Feste Ziffernbreite gegen Zittern */
+i.md, i.mc { font-style: normal; display: inline-block; text-align: center; }
+i.md { width: 0.62em; }
+i.mc { width: 0.3em; }
+
+/* Platz unten im Vollbild (Pult vor dem Monitor) */
+.fsv { padding-bottom: calc(var(--fs-bottom, 15vh) + 2vh); }
+.fs-bottom-field { max-width: 320px; margin-top: 4px; }
+/* Countdown-Größe an den verfügbaren Platz koppeln */
+.fsv-count { font-size: min(17vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.3)); }
+.fsv-count.has-hours { font-size: min(11.5vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.27)); }
+.fsv-main { overflow: hidden; padding: 1vh 0; }
+@media (max-width: 600px) {
+  .fsv-count { font-size: min(21vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.2)); }
+  .fsv-count.has-hours { font-size: 14vw; }
+}
+/* Kompakter, damit mit Abstand unten alles passt */
+i.md, i.mc { line-height: 1; }
+.fsv-count { font-size: min(16vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.24)); }
+.fsv-count.has-hours { font-size: min(11vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.22)); }
+.fsv-tl { padding: 1.4vh 0 0; }
+.fsv-scale { margin-top: 6px; }
+.fsv-ev { padding: 8px 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: baseline; }
+.fsv-ev-time { grid-row: 1 / 3; align-self: center; }
+.fsv-ev-label { margin-top: 0; }
+.fsv-ev-state { margin-top: 0; }
+.fsv-events { align-items: stretch; }
+.fsv-ev { align-items: center; grid-template-rows: auto auto; row-gap: 2px; }
+.fsv-ev-label { align-self: end; }
+.fsv-ev-state { align-self: start; }
