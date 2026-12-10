@@ -142,3 +142,49 @@ button:disabled { opacity: .3; cursor: default; }
 .brand-logo { height: 20px; width: auto; display: block; }
 .brand-name span { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .foot { text-align: center; color: var(--dim); font-size: 11px; padding: 0 0 24px; }
+
+/* ---------- Handy ---------- */
+.tabs a { white-space: nowrap; }
+@media (max-width: 600px) {
+  .top { padding: 10px 12px 0; gap: 8px 12px; }
+  .brand { gap: 10px; }
+  .brand-name { font-size: 14px; }
+  .brand-name span { display: none; }
+  .clock-time { font-size: 20px; }
+  .clock-ff { font-size: 12px; }
+  .tabs { gap: 0; }
+  .tabs a { justify-content: center; padding: 10px 4px 9px; font-size: 14px; }
+
+  main { padding: 12px; }
+  .next { margin-bottom: 12px; }
+  .next-body { padding: 2px 10px 14px; }
+  .next-countdown { font-size: clamp(56px, 22vw, 96px); }
+  .next-at { font-size: 13px; }
+  .grid { gap: 12px; }
+  .strip { padding: 10px 12px 9px; }
+  .panel-body { padding: 12px; }
+
+  /* iOS zoomt nicht rein, wenn Schrift >= 16px */
+  input, select, .clip .clip-name { font-size: 17px; }
+  .clip { grid-template-columns: 1fr 1fr 40px 40px; }
+  .icon { height: 44px; }
+
+  /* Ablauf: Zeit + Countdown oben, Aktion darunter */
+  .tl-head { display: none; }
+  .tl-row { grid-template-columns: 1fr auto; grid-template-areas: "time left" "text text"; row-gap: 2px; padding: 10px 12px; }
+  .tl-time { grid-area: time; font-size: 20px; }
+  .tl-left { grid-area: left; }
+  .tl-text { grid-area: text; }
+  .tl-text small { display: inline; margin-left: 6px; }
+  .tl-row.end { grid-template-areas: "time left" "text text"; padding: 6px 12px; }
+
+  .summary { grid-template-columns: 1fr; gap: 0; }
+  .sum-item { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+  .sum-item:first-child { border-top: 0; }
+  .sum-item span { font-size: 13px; }
+
+  .vh-big { font-size: clamp(40px, 13vw, 56px); }
+  .links-panel { max-width: none; }
+  .link-url { display: none; }
+  .link { padding: 14px 12px; }
+}
