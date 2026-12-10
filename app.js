@@ -28,7 +28,8 @@
   let vh = null; // Ergebnis V Heute
   const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links", "#tc": "tc" }[location.hash] || "kompakt");
   const hasCountdown = (t) => t === "kompakt" || t === "vheute";
-  let tab = tabFromHash();
+  let tab = location.hash ? tabFromHash() : (localStorage.getItem(STORE + "-tab") || "kompakt");
+  if (!["kompakt", "vheute", "tc", "links"].includes(tab)) tab = "kompakt";
 
   function load() {
     try {
@@ -38,8 +39,10 @@
     return structuredClone(defaults);
   }
   function save() {
-    localStorage.setItem(STORE, JSON.stringify(state));
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) {}
   }
+  // Browser bitten, die Daten nicht automatisch zu löschen
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}
 
   const fps = () => Number(state.fps) || 25;
 
@@ -410,6 +413,7 @@
 
   function showTab(t) {
     tab = t;
+    try { localStorage.setItem(STORE + "-tab", t); } catch (_) {}
     document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + t));
     $("next").hidden = !hasCountdown(t);
     if (!hasCountdown(t)) setFullscreen(false);
