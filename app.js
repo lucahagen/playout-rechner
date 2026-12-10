@@ -15,10 +15,15 @@
     offset: "",
     fps: "25",
     beep: false,
+    vhEnd: "",
+    vhWetter: "",
+    vhExtra: "13",
   };
 
   let state = load();
-  let current = null; // letztes Rechenergebnis
+  let current = null; // letztes Rechenergebnis (kompakt)
+  let vh = null; // Ergebnis V Heute
+  let tab = location.hash === "#vheute" ? "vheute" : "kompakt";
 
   function load() {
     try {
@@ -123,9 +128,16 @@
 
   // Aktionen, auf die man warten muss (Play-Drücke + Out)
   function actions() {
+    if (tab === "vheute") {
+      if (!vh) return [];
+      return [
+        { kind: "play", label: "Ergebnis-Zeit", at: vh.result },
+        { kind: "out", label: "Ende", at: vh.end },
+      ];
+    }
     if (!current) return [];
-    const a = current.events.map((e) => ({ kind: "play", label: `PLAY ${e.name}`, at: e.at, ev: e }));
-    if (current.out != null) a.push({ kind: "out", label: "OUT – raus sein", at: current.out });
+    const a = current.events.map((e) => ({ kind: "play", label: `Play ${e.name}`, at: e.at, ev: e }));
+    if (current.out != null) a.push({ kind: "out", label: "Out", at: current.out });
     return a.sort((x, y) => x.at - y.at);
   }
 
@@ -139,11 +151,11 @@
     const F = fps();
     const rows = [];
     current.events.forEach((e) => {
-      rows.push({ at: e.at, cls: "play", icon: "▶", text: `PLAY ${esc(e.name)}`,
+      rows.push({ at: e.at, cls: "play", icon: "", text: `Play ${esc(e.name)}`,
         sub: current.preroll ? `on Air ${fmt(e.onAir, F, { wrap: true })} · Vorlauf ${current.preroll} Fr.` : `Länge ${fmt(e.len, F, { short: true })}` });
       rows.push({ at: e.end, cls: "end", icon: "", text: `${esc(e.name)} endet`, sub: "" });
     });
-    if (current.out != null) rows.push({ at: current.out, cls: "out", icon: "■", text: "OUT", sub: "muss raus sein" });
+    if (current.out != null) rows.push({ at: current.out, cls: "out", icon: "", text: "Out", sub: "muss raus sein" });
     rows.sort((a, b) => a.at - b.at || (a.cls === "end" ? -1 : 1));
 
     rows.forEach((r) => {
@@ -152,7 +164,7 @@
       div.dataset.at = r.at;
       div.innerHTML = `
         <div class="tl-time">${fmt(r.at, F, { wrap: true })}</div>
-        <div class="tl-text"><span class="tl-icon">${r.icon}</span>${r.text}${r.sub ? `<small>${r.sub}</small>` : ""}</div>
+        <div class="tl-text">${r.text}${r.sub ? `<small>${r.sub}</small>` : ""}</div>
         <div class="tl-left"></div>`;
       tl.appendChild(div);
     });
@@ -179,7 +191,7 @@
     const ms = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
     let n = Math.floor((ms / 1000) * F);
     // Sendung über Mitternacht: nach 0 Uhr weiterzählen
-    if (current && current.out != null && current.out > current.day && n < current.start - current.day / 2) n += current.day;
+    if (tab === "kompakt" && current && current.out != null && current.out > current.day && n < current.start - current.day / 2) n += current.day;
     return n;
   }
 
@@ -203,13 +215,13 @@
     }
 
     const idx = acts.findIndex((a) => a.at > now);
-    const running = current.events.find((e) => now >= e.onAir && now < e.end);
+    const running = tab === "kompakt" && current ? current.events.find((e) => now >= e.onAir && now < e.end) : null;
 
     if (idx === -1) {
       next.className = "next done";
       $("nextLabel").textContent = "Fertig";
-      $("nextCountdown").innerHTML = "✓";
-      $("nextAt").textContent = `Ende war um ${fmt(current.out ?? current.end, F, { wrap: true })}`;
+      $("nextCountdown").innerHTML = "00:00";
+      $("nextAt").textContent = `Ende war um ${fmt(acts[acts.length - 1].at, F, { wrap: true })}`;
       $("progressBar").style.width = "100%";
     } else {
       const a = acts[idx];
@@ -218,7 +230,7 @@
       const frac = Math.min(1, Math.max(0, (now - prevAt) / (a.at - prevAt)));
       const secs = left / F;
       next.className = `next ${a.kind} ${secs <= 3 ? "imminent" : secs <= 10 ? "soon" : ""}`;
-      $("nextLabel").textContent = (a.kind === "play" ? "▶ " : "■ ") + a.label;
+      $("nextLabel").textContent = a.label;
       const cd = fmt(left, F, { short: true });
       $("nextCountdown").innerHTML = `${cd.slice(0, -3)}<span class="ff">${cd.slice(-3)}</span>`;
       $("nextAt").textContent =
@@ -238,6 +250,7 @@
     }
 
     // Zeilen in der Tabelle aktualisieren
+    if (tab !== "kompakt") return;
     document.querySelectorAll(".tl-row").forEach((row) => {
       const at = Number(row.dataset.at);
       const d = at - now;
@@ -270,6 +283,63 @@
   document.addEventListener("pointerdown", () => { keepAwake(); if (audio && audio.state === "suspended") audio.resume(); });
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && keepAwake());
 
+  // ---------- V Heute ----------
+  function recalcVh() {
+    const F = fps();
+    const end = parseTime(state.vhEnd, F);
+    const wetter = parseDuration(state.vhWetter, F);
+    const extraSec = parseFloat(String(state.vhExtra).replace(",", "."));
+    const extraOk = String(state.vhExtra).trim() === "" || (!isNaN(extraSec) && extraSec >= 0);
+    const extra = Math.round((isNaN(extraSec) ? 0 : extraSec) * F);
+
+    setHint(document.querySelector('[data-for="vhEnd"]'),
+      !state.vhEnd.trim() ? "" : end == null ? "Ungültige Uhrzeit" : "= " + fmt(end, F), end == null && state.vhEnd.trim());
+    setHint(document.querySelector('[data-for="vhWetter"]'),
+      !state.vhWetter.trim() ? "" : wetter == null ? "Ungültige Länge" : "= " + fmt(wetter, F), wetter == null && state.vhWetter.trim());
+    setHint(document.querySelector('[data-for="vhExtra"]'), extraOk ? "= " + fmt(extra, F) : "Ungültig", !extraOk);
+
+    const box = $("vhResult");
+    if (end == null || wetter == null || !extraOk) {
+      vh = null;
+      box.innerHTML = `<p class="empty">Ende und Wetter-Länge eintragen.</p>`;
+      return;
+    }
+    const day = 24 * 3600 * F;
+    const result = (((end - wetter - extra) % day) + day) % day;
+    vh = { end, wetter, extra, result };
+    box.innerHTML = `
+      <div class="vh-big">${fmt(result, F)}</div>
+      <table class="calc">
+        <tr><td>Ende</td><td>${fmt(end, F)}</td></tr>
+        <tr><td>− Wetter</td><td>${fmt(wetter, F)}</td></tr>
+        <tr><td>− Zuschlag</td><td>${fmt(extra, F)}</td></tr>
+        <tr class="sum"><td>= Ergebnis</td><td>${fmt(result, F)}</td></tr>
+      </table>`;
+  }
+
+  function bindVh(id) {
+    const el = $(id);
+    el.value = state[id];
+    el.addEventListener("input", () => { state[id] = el.value; save(); recalcVh(); });
+    el.addEventListener("change", () => {
+      const F = fps();
+      const v = id === "vhEnd" ? parseTime(el.value, F) : id === "vhWetter" ? parseDuration(el.value, F) : null;
+      if (v != null) {
+        el.value = fmt(v, F, { short: id === "vhWetter", noFrames: v % F === 0 });
+        state[id] = el.value; save();
+      }
+    });
+  }
+
+  function showTab(t) {
+    tab = t;
+    document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + t));
+    document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === t));
+    lastBeep = null;
+    tick(true);
+  }
+  window.addEventListener("hashchange", () => showTab(location.hash === "#vheute" ? "vheute" : "kompakt"));
+
   // ---------- Init ----------
   bindInput("start", "start");
   bindInput("out", "out");
@@ -291,7 +361,14 @@
     save(); location.reload();
   });
 
+  bindVh("vhEnd");
+  bindVh("vhWetter");
+  bindVh("vhExtra");
+  $("fps").addEventListener("input", recalcVh);
+
   renderClips();
   recalc();
+  recalcVh();
+  showTab(tab);
   setInterval(tick, 40);
 })();
