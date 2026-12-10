@@ -218,21 +218,28 @@ body.fs .progress { height: 6px; }
 body.fs .next-countdown.has-hours { font-size: min(15.5vw, 52vh); }
 @media (max-width: 600px) { .next-countdown.has-hours { font-size: 15vw; } }
 
-/* Lesbarkeit: Beschriftungen kräftiger */
-.field > span, .strip, .tl-head, .sum-item span, .tc-total span, .opts summary { font-weight: 600; }
-.hint, .help, .tl-left, .next-at, .tl-text small, .link-desc, .tc-total small, .foot { font-weight: 500; }
+/* ---------- Schrift: eine klare Abstufung ----------
+   400 Fließtext · 500 Werte/Eingaben · 600 Beschriftungen · 700 große Uhren */
+html, body { font-weight: 400; font-size: 15px; -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
+
+/* Große Uhren */
+.next-countdown, .vh-big, .tc-total b, .clock-time { font-weight: 700; letter-spacing: 0; }
+.next-countdown .ff, .clock-ff { font-weight: 500; }
+body.fs .fs-clock { font-weight: 600; }
+
+/* Werte & Eingaben */
+input, select, .clip .clip-name, .tl-time, .sum-item b, .calc td:last-child { font-weight: 500; }
+.calc tr.sum td { font-weight: 700; }
+
+/* Beschriftungen & Bedienelemente */
+.strip, .field > span, .tl-head, .sum-item span, .tc-total span, .opts summary, .next .next-label { font-weight: 600; }
+.tl-text, .link-name { font-weight: 600; }
+.brand-name { font-weight: 600; }
+.tabs a { font-weight: 500; }
+.tabs a.active { font-weight: 600; }
+button { font-weight: 500; }
+
+/* Nebentexte: normal, aber gut lesbar */
+.hint, .help, .tl-left, .next-at, .tl-text small, .link-desc, .tc-total small, .foot, .brand-name span, .calc td:first-child { font-weight: 400; }
+.tl-row.end .tl-time, .tl-row.end .tl-text { font-weight: 400; }
 .hint { font-size: 12px; }
-.tabs a { font-weight: 600; }
-
-/* Noch kräftiger: Grundschrift medium, Zahlen semibold */
-html, body { font-weight: 500; font-size: 15px; -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
-.next-countdown, .vh-big, .tc-total b, .clock-time, .tl-time, .sum-item b, .calc { font-weight: 600; }
-input, select, .clip .clip-name { font-weight: 600; }
-.tl-text, .link-name, .brand-name { font-weight: 700; }
-.tl-row.end .tl-time, .tl-row.end .tl-text, .tl-text small, .brand-name span { font-weight: 500; }
-.field > span, .strip, .tl-head, .sum-item span, .tc-total span, .opts summary, .tabs a, button { font-weight: 700; }
-.hint { font-size: 12.5px; }
-
-/* Große Uhren/Zahlen fett */
-.next-countdown, .vh-big, .tc-total b, .clock-time, body.fs .fs-clock { font-weight: 700; letter-spacing: 0; }
-.next-countdown .ff, .clock-ff { font-weight: 600; }
