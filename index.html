@@ -13,7 +13,13 @@
       <a href="#kompakt" data-tab="kompakt">V Heute kompakt</a>
       <a href="#vheute" data-tab="vheute">V Heute</a>
     </nav>
-    <div class="clock" id="clock" title="Aktuelle Uhrzeit (inkl. Uhr-Korrektur)">--:--:--<span class="ff">:--</span></div>
+    <div class="clock" title="Aktuelle Uhrzeit (inkl. Uhr-Korrektur)">
+      <svg class="ring" id="clockRing" viewBox="0 0 100 100" aria-hidden="true"></svg>
+      <div class="clock-text">
+        <div class="clock-time"><span id="clockHms">--:--:--</span><span class="clock-ff" id="clockFf">00</span></div>
+        <div class="clock-date" id="clockDate">&nbsp;</div>
+      </div>
+    </div>
   </header>
 
   <main>

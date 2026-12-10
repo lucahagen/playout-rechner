@@ -195,13 +195,42 @@
     return n;
   }
 
+  // Studio-Uhr: 60 Sekundenpunkte im Kreis + Digitalzeit
+  const ringDots = [];
+  (function buildRing() {
+    const svg = $("clockRing");
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * 2 * Math.PI - Math.PI / 2;
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", (50 + 44 * Math.cos(a)).toFixed(2));
+      c.setAttribute("cy", (50 + 44 * Math.sin(a)).toFixed(2));
+      c.setAttribute("r", i % 5 === 0 ? 4 : 2.6);
+      if (i % 5 === 0) c.classList.add("q");
+      svg.appendChild(c);
+      ringDots.push(c);
+    }
+  })();
+  const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  let lastSec = -1;
+  function renderClock(now, F) {
+    const t = fmt(now, F, { wrap: true });
+    $("clockFf").textContent = t.slice(9);
+    const sec = Math.floor(now / F);
+    if (sec === lastSec) return;
+    lastSec = sec;
+    $("clockHms").textContent = t.slice(0, 8);
+    const s = sec % 60;
+    ringDots.forEach((d, i) => d.classList.toggle("on", i <= s));
+    const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
+    const d = new Date(Date.now() + off * 1000);
+    $("clockDate").textContent = `${WD[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+  }
+
   let lastBeep = null;
   function tick(force) {
     const F = fps();
     const now = nowFrames();
-    const c = $("clock");
-    const t = fmt(now, F, { wrap: true });
-    c.innerHTML = `${t.slice(0, 8)}<span class="ff">${t.slice(8)}</span>`;
+    renderClock(now, F);
 
     const next = $("next");
     const acts = actions();

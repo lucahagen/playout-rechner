@@ -22,7 +22,16 @@ code { font-family: var(--mono); font-size: 12px; color: var(--text); }
 .tabs a { color: var(--muted); text-decoration: none; padding: 14px 16px 12px; border-bottom: 2px solid transparent; font-weight: bold; }
 .tabs a:hover { color: var(--text); }
 .tabs a.active { color: var(--text); border-bottom-color: var(--text); }
-.clock { font-family: var(--mono); font-size: 24px; align-self: center; font-variant-numeric: tabular-nums; }
+.clock { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.ring { width: 46px; height: 46px; flex: none; }
+.ring circle { fill: #2c2c2c; }
+.ring circle.on { fill: var(--red); }
+.ring circle.q { fill: #4a4a4a; }
+.ring circle.q.on { fill: var(--red); }
+.clock-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.clock-time { font-family: var(--mono); font-size: 32px; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #f2f2f2; }
+.clock-ff { font-size: 15px; color: var(--muted); margin-left: 4px; display: inline-block; width: 2.2ch; }
+.clock-date { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 0.04em; }
 .ff { color: var(--muted); font-size: 0.7em; }
 
 main { max-width: 1150px; margin: 0 auto; padding: 16px; }
