@@ -39,8 +39,30 @@
   const fps = () => Number(state.fps) || 25;
 
   // ---------- Formular ----------
+  // Beim Tippen automatisch Doppelpunkte setzen.
+  // Uhrzeit von links (1930 -> 19:30), Länge von rechts (530 -> 5:30).
+  function attachMask(el, kind) {
+    let prev = el.value.replace(/\D/g, "");
+    el.addEventListener("input", (e) => {
+      let digits = el.value.replace(/\D/g, "").slice(0, 8);
+      // Doppelpunkt weggelöscht -> stattdessen die Ziffer davor löschen
+      if (e.inputType && e.inputType.startsWith("delete") && digits === prev && digits.length) digits = digits.slice(0, -1);
+      const groups = [];
+      if (kind === "time") {
+        for (let i = 0; i < digits.length; i += 2) groups.push(digits.slice(i, i + 2));
+      } else {
+        let rest = digits;
+        while (rest.length > 2) { groups.unshift(rest.slice(-2)); rest = rest.slice(0, -2); }
+        if (rest) groups.unshift(rest);
+      }
+      el.value = groups.join(":");
+      prev = digits;
+    });
+  }
+
   function bindInput(id, key, type = "value") {
     const el = $(id);
+    if (id === "start" || id === "out") attachMask(el, "time");
     el[type === "checked" ? "checked" : "value"] = state[key];
     el.addEventListener("input", () => {
       state[key] = type === "checked" ? el.checked : el.value;
@@ -67,6 +89,7 @@
       name.value = c.name;
       len.value = c.len;
       name.addEventListener("input", () => { c.name = name.value; save(); recalc(); });
+      attachMask(len, "dur");
       len.addEventListener("input", () => { c.len = len.value; save(); recalc(); });
       len.addEventListener("change", () => {
         const v = parseDuration(len.value, fps());
@@ -349,6 +372,8 @@
   function bindVh(id) {
     const el = $(id);
     el.value = state[id];
+    if (id === "vhEnd") attachMask(el, "time");
+    if (id === "vhWetter") attachMask(el, "dur");
     el.addEventListener("input", () => { state[id] = el.value; save(); recalcVh(); });
     el.addEventListener("change", () => {
       const F = fps();
