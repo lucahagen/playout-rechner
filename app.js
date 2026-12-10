@@ -23,7 +23,8 @@
   let state = load();
   let current = null; // letztes Rechenergebnis (kompakt)
   let vh = null; // Ergebnis V Heute
-  let tab = location.hash === "#vheute" ? "vheute" : "kompakt";
+  const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links" }[location.hash] || "kompakt");
+  let tab = tabFromHash();
 
   function load() {
     try {
@@ -259,6 +260,7 @@
       ? !!(current && current.events.some((e) => now >= e.onAir && now < e.end))
       : !!(vh && now >= vh.result && now < vh.end);
     if ($("tally")) $("tally").classList.toggle("live", onAir);
+    if (tab === "links") return;
 
     const next = $("next");
     const acts = actions();
@@ -393,11 +395,12 @@
   function showTab(t) {
     tab = t;
     document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + t));
+    $("next").hidden = t === "links";
     document.querySelectorAll(".tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === t));
     lastBeep = null;
     tick(true);
   }
-  window.addEventListener("hashchange", () => showTab(location.hash === "#vheute" ? "vheute" : "kompakt"));
+  window.addEventListener("hashchange", () => showTab(tabFromHash()));
 
   // ---------- Init ----------
   bindInput("start", "start");

@@ -124,3 +124,14 @@ button:disabled { opacity: .3; cursor: default; }
 .calc td:first-child { color: var(--muted); }
 .calc td:last-child { text-align: right; }
 .calc tr.sum td { border-bottom: 0; font-weight: 600; color: var(--text); }
+
+/* Links */
+.links-panel { max-width: 760px; }
+.links { padding: 8px 0 4px; }
+.link { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.link:first-child { border-top: 0; }
+.link:hover { background: #252525; }
+.link-name { font-weight: 600; font-size: 15px; }
+.link-desc { grid-row: 2; color: var(--muted); font-size: 13px; }
+.link-url { grid-row: 1 / 3; grid-column: 2; align-self: center; color: var(--accent); font-size: 13px; }
+.links-panel + .links-panel { margin-top: 24px; }
