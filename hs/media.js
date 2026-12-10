@@ -20,6 +20,12 @@ export async function getFF() {
   return ffLoading;
 }
 
+// ffmpeg komplett beenden (z. B. wenn eine Datei entfernt wird oder hängt).
+export function resetFF() {
+  try { if (ff) ff.terminate(); } catch (_) {}
+  ff = null; ffLoading = null; queue = Promise.resolve(); logSink = null;
+}
+
 // ffmpeg kann nur einen Befehl gleichzeitig: alles hintereinander.
 function serial(fn) {
   const p = queue.then(fn, fn);

@@ -1,7 +1,7 @@
 // Hintersetzer-Tool: Rohmaterial/Beitrag analysieren und LED-Hintersetzer vorschlagen.
 // Alles läuft lokal im Browser – Dateien werden nirgends hochgeladen.
-import * as M from "./media.js";
-import * as I from "./image.js";
+import * as M from "./media.js?v=20261210f";
+import * as I from "./image.js?v=20261210f";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,7 @@ const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(opts));
 // ---------- ML-Worker ----------
 function ml(msg, transfer) {
   if (!S.ml.worker) {
-    S.ml.worker = new Worker(new URL("./ml-worker.js", import.meta.url), { type: "module" });
+    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210f", import.meta.url), { type: "module" });
     S.ml.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") { mlProgress(m); return; }
@@ -238,31 +238,41 @@ function renderFiles() {
 }
 function setState(src, state, prog) { src.state = state; if (prog != null) src.prog = prog; renderFiles(); }
 function removeSource(src) {
+  const wasCurrent = current === src;
   S.sources = S.sources.filter((s) => s !== src);
+  if (wasCurrent) { gen++; running = false; current = null; M.resetFF(); S.sources.forEach((s) => { s.ffPath = null; }); setTimeout(processQueue, 0); }
   S.shots = S.shots.filter((sh) => sh.src !== src);
   if (src.url && src.url.startsWith("blob:")) URL.revokeObjectURL(src.url);
   if (src.proxy) URL.revokeObjectURL(src.proxy);
   renderFiles();
 }
 
-let running = false;
+let running = false, gen = 0, current = null;
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 async function processQueue() {
   if (running) return;
   running = true;
+  const my = gen;
   try {
     for (;;) {
+      if (my !== gen) return;
       const src = S.sources.find((s) => s.state === "wartet");
       if (!src) break;
+      current = src;
+      S.sources.filter((s) => s !== src && s.state === "wartet").forEach((s) => { s.state = "wartet (in Warteschlange)"; });
       try {
         if (src.kind === "image") await analyzeImageSource(src);
         else await analyzeVideo(src);
+        if (my !== gen) return;
         setState(src, "fertig", 1);
       } catch (e) {
+        if (my !== gen) return;
         console.error(e);
         setState(src, "Fehler: " + e.message, 0);
       }
+      S.sources.forEach((s) => { if (s.state === "wartet (in Warteschlange)") s.state = "wartet"; });
     }
-  } finally { running = false; }
+  } finally { if (my === gen) { running = false; current = null; } }
   if (S.sources.length && S.sources.every((s) => s.state === "fertig" || s.state.startsWith("Fehler"))) {
     status("Analyse fertig.");
     renderAll();
@@ -310,8 +320,12 @@ async function analyzeVideo(src) {
   src.url = URL.createObjectURL(src.file);
   const native = /\.mxf$/i.test(src.name) ? null : await M.canPlay(src.url);
   let info;
-  try { info = await M.probe(src); }
-  catch (e) { info = { audioStreams: 1, interlaced: false, fps: 25, startTc: null, w: native?.w || 0, h: native?.h || 0, dur: native?.dur || 0 }; }
+  try { info = await withTimeout(M.probe(src), native ? 20000 : 90000, "Videomodul lädt nicht"); }
+  catch (e) {
+    console.warn(e);
+    if (!native) throw new Error("Datei kann nicht gelesen werden (" + e.message + ")");
+    M.resetFF(); src.ffPath = null;
+    info = { audioStreams: 1, interlaced: false, fps: 25, startTc: null, w: native?.w || 0, h: native?.h || 0, dur: native?.dur || 0 }; }
   if (native) { info.w = info.w || native.w; info.h = info.h || native.h; info.dur = native.dur || info.dur; }
   src.info = info; src.native = !!native;
   let playUrl = src.url;
@@ -328,7 +342,7 @@ async function analyzeVideo(src) {
 
   setState(src, "lese Ton", 0.6);
   let audio = null;
-  try { audio = await M.extractAudio(src, info); } catch (e) { console.warn(e); }
+  try { audio = await withTimeout(M.extractAudio(src, info), 180000, "Ton lesen dauert zu lange"); } catch (e) { console.warn(e); M.resetFF(); src.ffPath = null; }
   src.levels = audio ? levels(audio) : null;
 
   setState(src, "wähle beste Bilder", 0.65);
