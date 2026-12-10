@@ -4,8 +4,8 @@
   const STORE = "playout-rechner-v1";
 
   const defaults = {
-    start: "",
-    out: "",
+    start: "16:56:30",
+    out: "16:59:30",
     clips: [
       { name: "Sendung", len: "" },
       { name: "Trailer", len: "" },
@@ -26,6 +26,7 @@
 
   let state = load();
   // alter Standardwert 15 % -> neuer Standard 25 %
+  if (!state.timesV1) { if (!state.start) state.start = defaults.start; if (!state.out) state.out = defaults.out; state.timesV1 = true; }
   if (!state.fsBottomV2) { if (!state.fsBottom || state.fsBottom === "15") state.fsBottom = "25"; state.fsBottomV2 = true; }
   let current = null; // letztes Rechenergebnis (kompakt)
   let vh = null; // Ergebnis V Heute
