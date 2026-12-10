@@ -304,7 +304,7 @@
       next.className = "next done";
       $("nextLabel").textContent = "Fertig";
       $("nextCountdown").innerHTML = "00:00";
-      $("nextAt").textContent = `Ende war um ${fmt(acts[acts.length - 1].at, F, { wrap: true })}`;
+      $("nextAt").innerHTML = mono(`Ende war um ${fmt(acts[acts.length - 1].at, F, { wrap: true })}`);
       $("progressBar").style.width = "100%";
     } else {
       const a = acts[idx];
@@ -317,8 +317,8 @@
       const cd = fmt(left, F, { short: true });
       $("nextCountdown").innerHTML = tcHTML(cd);
       $("nextCountdown").classList.toggle("has-hours", cd.length > 9);
-      $("nextAt").textContent =
-        `um ${fmt(a.at, F, { wrap: true })}` + (running ? ` · läuft: ${running.name}, Rest ${fmt(running.end - now, F, { short: true })}` : "");
+      $("nextAt").innerHTML = mono(esc(
+        `um ${fmt(a.at, F, { wrap: true })}` + (running ? ` · läuft: ${running.name}, Rest ${fmt(running.end - now, F, { short: true })}` : "")));
       $("progressBar").style.width = (frac * 100).toFixed(2) + "%";
 
       if (state.beep && a.kind === "play") {
@@ -587,7 +587,7 @@
       view.className = "fsv done";
       $("fsvLabel").textContent = "Fertig";
       $("fsvCount").textContent = "00:00";
-      $("fsvAt").textContent = `Ende war um ${fmt(acts[acts.length - 1].at, F, { wrap: true })}`;
+      $("fsvAt").innerHTML = mono(`Ende war um ${fmt(acts[acts.length - 1].at, F, { wrap: true })}`);
     } else {
       const a = acts[idx];
       const left = a.at - now, secs = left / F;
@@ -596,7 +596,7 @@
       const cd = fmt(left, F, { short: true });
       $("fsvCount").innerHTML = tcHTML(cd);
       $("fsvCount").classList.toggle("has-hours", cd.length > 9);
-      $("fsvAt").textContent = "um " + fmt(a.at, F, { wrap: true });
+      $("fsvAt").innerHTML = mono("um " + fmt(a.at, F, { wrap: true }));
     }
 
     // Was läuft gerade?
@@ -605,13 +605,13 @@
     if (run) {
       nowBox.className = "fsv-now on " + run.kind;
       $("fsvNowK").textContent = "Läuft";
-      $("fsvNowV").textContent = `${run.name} · Rest ${fmt(run.to - now, F, { short: true })} von ${fmt(run.to - run.from, F, { short: true })}`;
+      $("fsvNowV").innerHTML = mono(esc(`${run.name} · Rest ${fmt(run.to - now, F, { short: true })} von ${fmt(run.to - run.from, F, { short: true })}`));
       $("fsvNowBar").style.width = (((now - run.from) / (run.to - run.from)) * 100).toFixed(2) + "%";
     } else {
       const nextSeg = m.segs.find((s) => s.kind !== "buffer" && s.from > now);
       nowBox.className = "fsv-now";
       $("fsvNowK").textContent = nextSeg ? "Als Nächstes" : "";
-      $("fsvNowV").textContent = nextSeg ? `${nextSeg.name} · Länge ${fmt(nextSeg.to - nextSeg.from, F, { short: true })}` : "";
+      $("fsvNowV").innerHTML = nextSeg ? mono(esc(`${nextSeg.name} · Länge ${fmt(nextSeg.to - nextSeg.from, F, { short: true })}`)) : "";
       $("fsvNowBar").style.width = "0";
     }
 
@@ -637,7 +637,7 @@
       const isNext = d > 0 && !nextMarked;
       if (isNext) nextMarked = true;
       c.classList.toggle("is-next", isNext);
-      st.textContent = d > 0 ? "in " + fmt(d, F, { short: true, noFrames: d > 60 * F }) : "erledigt";
+      st.innerHTML = d > 0 ? mono("in " + fmt(d, F, { short: true, noFrames: d > 60 * F })) : "erledigt";
     });
   }
 
