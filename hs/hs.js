@@ -1,7 +1,7 @@
 // Hintersetzer-Tool: Rohmaterial/Beitrag analysieren und LED-Hintersetzer vorschlagen.
 // Alles läuft lokal im Browser – Dateien werden nirgends hochgeladen.
-import * as M from "./media.js?v=20261210g";
-import * as I from "./image.js?v=20261210g";
+import * as M from "./media.js?v=20261210h";
+import * as I from "./image.js?v=20261210h";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,7 @@ const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(opts));
 // ---------- ML-Worker ----------
 function ml(msg, transfer) {
   if (!S.ml.worker) {
-    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210g", import.meta.url), { type: "module" });
+    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210h", import.meta.url), { type: "module" });
     S.ml.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") { mlProgress(m); return; }
@@ -137,8 +137,7 @@ function buildUI() {
       <div class="strip"><span>Anmoderation</span><span id="hsLenInfo"></span></div>
       <div class="panel-body">
         <textarea id="hsText" rows="6" placeholder="Moderationstext hier einfügen …"></textarea>
-        <div class="row3 hs-row">
-          <label class="field"><span>Länge (s, leer = aus Text)</span><input id="hsLen" inputmode="decimal" placeholder="auto" /></label>
+        <div class="row2 hs-row">
           <label class="field"><span>Hintersetzer</span>
             <select id="hsMode">
               <option value="auto">Automatisch</option><option value="1">1 Bild</option><option value="2">2 Bilder</option>
@@ -179,10 +178,10 @@ function buildUI() {
   </section>`;
 
   const t = $("#hsText"); t.value = opts.text;
-  $("#hsLen").value = opts.len; $("#hsMode").value = opts.mode; $("#hsSpeech").value = opts.speech;
+  opts.len = ""; $("#hsMode").value = opts.mode; $("#hsSpeech").value = opts.speech;
   $("#hsSlow").checked = opts.slowmo; $("#hsContent").checked = opts.content;
   const upd = () => {
-    opts.text = t.value; opts.len = $("#hsLen").value; opts.mode = $("#hsMode").value; opts.speech = $("#hsSpeech").value;
+    opts.text = t.value; opts.mode = $("#hsMode").value; opts.speech = $("#hsSpeech").value;
     opts.slowmo = $("#hsSlow").checked; opts.content = $("#hsContent").checked; persist(); lenInfo();
   };
   page().addEventListener("input", upd); page().addEventListener("change", upd);
@@ -208,7 +207,7 @@ function modLen() {
 }
 function lenInfo() {
   const l = modLen();
-  $("#hsLenInfo").textContent = l.words ? `${l.words} Wörter · ≈ ${Math.round(l.sec)} s` : "";
+  $("#hsLenInfo").textContent = l.words ? `Dauer ≈ ${Math.round(l.sec)} s (${l.words} Wörter)` : "";
 }
 
 // ---------- Dateien ----------
