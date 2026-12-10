@@ -232,3 +232,7 @@ input, select, .clip .clip-name { font-weight: 600; }
 .tl-row.end .tl-time, .tl-row.end .tl-text, .tl-text small, .brand-name span { font-weight: 500; }
 .field > span, .strip, .tl-head, .sum-item span, .tc-total span, .opts summary, .tabs a, button { font-weight: 700; }
 .hint { font-size: 12.5px; }
+
+/* Große Uhren/Zahlen fett */
+.next-countdown, .vh-big, .tc-total b, .clock-time, body.fs .fs-clock { font-weight: 700; letter-spacing: 0; }
+.next-countdown .ff, .clock-ff { font-weight: 600; }
