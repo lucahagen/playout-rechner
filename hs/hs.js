@@ -1,7 +1,7 @@
 // Hintersetzer-Tool: Rohmaterial/Beitrag analysieren und LED-Hintersetzer vorschlagen.
 // Alles läuft lokal im Browser – Dateien werden nirgends hochgeladen.
-import * as M from "./media.js?v=20261210f";
-import * as I from "./image.js?v=20261210f";
+import * as M from "./media.js?v=20261210g";
+import * as I from "./image.js?v=20261210g";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,7 @@ const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(opts));
 // ---------- ML-Worker ----------
 function ml(msg, transfer) {
   if (!S.ml.worker) {
-    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210f", import.meta.url), { type: "module" });
+    S.ml.worker = new Worker(new URL("./ml-worker.js?v=20261210g", import.meta.url), { type: "module" });
     S.ml.worker.onmessage = (e) => {
       const m = e.data;
       if (m.type === "progress") { mlProgress(m); return; }
@@ -120,10 +120,16 @@ function buildUI() {
     <section class="panel">
       <div class="strip"><span>Material</span><span class="hs-local">Bleibt auf diesem Computer · nichts wird hochgeladen</span></div>
       <div class="panel-body">
-        <label class="hs-drop" id="hsDrop">
-          <input type="file" id="hsFile" multiple accept="video/*,image/*,.mxf,.mov,.mp4,.m4v,.mts,.avi,.mkv" hidden />
-          <b>Dateien hierher ziehen</b><span>oder klicken · Rohmaterial, fertiger Beitrag, Fotos · MP4, MOV, MXF, JPG, PNG</span>
-        </label>
+        <div class="hs-drops">
+          <label class="hs-drop" data-role="roh">
+            <input type="file" id="hsFile" multiple accept="video/*,image/*,.mxf,.mov,.mp4,.m4v,.mts,.avi,.mkv" hidden />
+            <b>Rohmaterial / Fotos</b><span>hierher ziehen oder klicken<br>MP4, MOV, MXF, JPG, PNG</span>
+          </label>
+          <label class="hs-drop" data-role="beitrag">
+            <input type="file" id="hsFileBt" multiple accept="video/*,.mxf,.mov,.mp4,.m4v,.mts,.avi,.mkv" hidden />
+            <b>Fertiger Beitrag</b><span>hierher ziehen oder klicken<br>MP4, MOV, MXF</span>
+          </label>
+        </div>
         <div id="hsFiles" class="hs-files"></div>
       </div>
     </section>
@@ -182,11 +188,13 @@ function buildUI() {
   page().addEventListener("input", upd); page().addEventListener("change", upd);
   lenInfo();
 
-  const drop = $("#hsDrop");
-  $("#hsFile").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
-  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (e) => addFiles([...e.dataTransfer.files]));
+  page().querySelectorAll(".hs-drop").forEach((drop) => {
+    const role = drop.dataset.role;
+    drop.querySelector("input").addEventListener("change", (e) => { addFiles([...e.target.files], role); e.target.value = ""; });
+    ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", (e) => addFiles([...e.dataTransfer.files], role));
+  });
   $("#hsGo").addEventListener("click", () => recommend(false));
   $("#hsAgain").addEventListener("click", () => recommend(true));
   $("#hsDlAll").addEventListener("click", downloadAll);
@@ -207,12 +215,11 @@ function lenInfo() {
 const VIDEO_EXT = /\.(mp4|m4v|mov|mxf|mts|m2ts|avi|mkv|webm|mpg|mpeg)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|bmp|gif|avif)$/i;
 let srcId = 0;
-function addFiles(files) {
+function addFiles(files, dropRole = "roh") {
   for (const file of files) {
     const kind = IMAGE_EXT.test(file.name) || file.type.startsWith("image/") ? "image" : VIDEO_EXT.test(file.name) || file.type.startsWith("video/") ? "video" : null;
     if (!kind) { status(`${file.name}: Format wird nicht unterstützt.`); continue; }
-    const guessBeitrag = /beitrag|bt[_ -]|_bt|sendung|fertig|final|master/i.test(file.name);
-    const src = { id: ++srcId, file, name: file.name, kind, role: kind === "image" ? "foto" : guessBeitrag ? "beitrag" : "roh", state: "wartet", prog: 0, shots: [] };
+    const src = { id: ++srcId, file, name: file.name, kind, role: kind === "image" ? "foto" : dropRole, state: "wartet", prog: 0, shots: [] };
     S.sources.push(src);
   }
   renderFiles();
@@ -327,8 +334,13 @@ async function analyzeVideo(src) {
     M.resetFF(); src.ffPath = null;
     info = { audioStreams: 1, interlaced: false, fps: 25, startTc: null, w: native?.w || 0, h: native?.h || 0, dur: native?.dur || 0 }; }
   if (native) { info.w = info.w || native.w; info.h = info.h || native.h; info.dur = native.dur || info.dur; }
+  if (!isFinite(info.dur) || info.dur <= 0) info.dur = native?.dur || 0;
   src.info = info; src.native = !!native;
   let playUrl = src.url;
+  if (native && native.noIndex) {
+    setState(src, "bereite Datei vor", 0.05);
+    try { playUrl = src.url = await withTimeout(M.remux(src), 120000, "zu langsam"); } catch (e) { console.warn(e); M.resetFF(); src.ffPath = null; }
+  }
   if (!native) {
     setState(src, "erstelle Vorschau (MXF/Spezialformat)", 0.05);
     src.proxy = await M.makeProxy(src, (t) => setState(src, "erstelle Vorschau", 0.05 + 0.3 * t / (info.dur || 1)));

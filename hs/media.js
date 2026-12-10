@@ -75,6 +75,19 @@ export async function probe(src) {
   return info;
 }
 
+// Datei ohne Index (nicht spulbar) einmal neu verpacken – ohne neu zu kodieren.
+export async function remux(src) {
+  const p = await mount(src);
+  return serial(async () => {
+    const f = await getFF();
+    const out = "/rmx" + mountId + ".mp4";
+    await run(["-hide_banner", "-i", p, "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-movflags", "+faststart", "-y", out]);
+    const data = await f.readFile(out);
+    await f.deleteFile(out);
+    return URL.createObjectURL(new Blob([data.buffer], { type: "video/mp4" }));
+  });
+}
+
 // Kleines Vorschauvideo aus Keyframes (für Formate, die der Browser nicht abspielen kann, z. B. MXF).
 export async function makeProxy(src, onProgress) {
   const p = await mount(src);
@@ -203,7 +216,18 @@ const once = (el, ev, ms = 15000) => new Promise((res, rej) => {
 export async function canPlay(url) {
   const v = document.createElement("video");
   v.muted = true; v.preload = "auto"; v.src = url;
-  try { await once(v, "loadeddata", 10000); return v.videoWidth > 0 ? { w: v.videoWidth, h: v.videoHeight, dur: v.duration } : null; }
+  try {
+    await once(v, "loadeddata", 10000);
+    if (!(v.videoWidth > 0)) return null;
+    let dur = v.duration;
+    if (!isFinite(dur)) { // z. B. Bildschirmaufnahmen ohne Index
+      v.currentTime = 1e7;
+      await once(v, "seeked", 15000).catch(() => {});
+      dur = isFinite(v.duration) ? v.duration : v.currentTime;
+      return { w: v.videoWidth, h: v.videoHeight, dur, noIndex: true };
+    }
+    return { w: v.videoWidth, h: v.videoHeight, dur };
+  }
   catch (_) { return null; }
   finally { v.removeAttribute("src"); v.load(); }
 }
@@ -242,10 +266,14 @@ export async function sampleVideo(url, dur, onProgress) {
   samples.sort((a, b) => a.t - b.t);
   const fill = [];
   let lastT = -0.5;
-  for (const s of samples.concat([{ t: dur }])) { for (let t = lastT + 0.5; t < s.t - 0.25; t += 0.5) fill.push(t); lastT = s.t; }
+  if (!isFinite(dur) || dur <= 0) dur = isFinite(v.duration) ? v.duration : (samples.length ? samples[samples.length - 1].t : 0);
+  for (const s of samples.concat([{ t: dur }])) { for (let t = lastT + 0.5; t < s.t - 0.25 && fill.length < 4000; t += 0.5) fill.push(t); lastT = s.t; }
+  const tStart = Date.now();
+  let fails = 0;
   for (let k = 0; k < fill.length; k++) {
+    if (Date.now() - tStart > 180000 || fails > 5) break; // nie endlos hängen
     v.currentTime = fill[k];
-    await once(v, "seeked", 8000).catch(() => {});
+    try { await once(v, "seeked", 4000); fails = 0; } catch (_) { fails++; continue; }
     grab(fill[k]);
     if (onProgress && k % 10 === 0) onProgress(0.8 + 0.2 * k / fill.length);
   }

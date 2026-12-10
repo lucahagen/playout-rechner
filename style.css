@@ -413,3 +413,5 @@ i.md, i.mc { line-height: 1; }
 @media (max-width: 800px) {
   .hs-grid, .hs-pick-body { grid-template-columns: 1fr; }
 }
+.hs-drops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hs-drops .hs-drop { min-height: 104px; }
