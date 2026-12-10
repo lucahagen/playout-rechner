@@ -3,28 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0a0b0d" />
+  <meta name="theme-color" content="#161616" />
   <title>Playout-Rechner · Vorarlberg heute</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <div class="tally" id="tally"><span class="lamp"></span>On Air</div>
-      <div class="brand-name">Playout<b>Rechner</b></div>
+      <div class="brand-name">Playout-Rechner</div>
     </div>
     <nav class="tabs">
       <a href="#kompakt" data-tab="kompakt">V Heute kompakt</a>
       <a href="#vheute" data-tab="vheute">V Heute</a>
     </nav>
     <div class="clock" title="Aktuelle Uhrzeit (inkl. Uhr-Korrektur)">
-      <svg class="ring" id="clockRing" viewBox="0 0 100 100" aria-hidden="true"></svg>
       <div class="clock-text">
         <div class="clock-time"><span id="clockHms">--:--:--</span><span class="clock-ff" id="clockFf">00</span></div>
-        <div class="clock-date" id="clockDate">&nbsp;</div>
       </div>
     </div>
   </header>
@@ -62,7 +56,7 @@
             </div>
           </div>
 
-          <div class="strip"><span>Clips</span><span class="strip-note">Name · Länge</span></div>
+          <div class="strip"><span>Clips</span></div>
           <div class="panel-body">
             <div id="clips" class="clips"></div>
             <button type="button" id="addClip">+ Clip</button>
@@ -99,8 +93,7 @@
             </details>
 
             <p class="help">
-              Einfach Ziffern tippen, Doppelpunkte kommen automatisch:
-              <code>193012</code> → <code>19:30:12</code> · Länge <code>530</code> → <code>5:30</code>
+              Nur Ziffern tippen – 193012 wird 19:30:12, Länge 530 wird 5:30.
             </p>
           </div>
         </section>

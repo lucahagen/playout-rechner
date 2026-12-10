@@ -222,6 +222,7 @@
   const ringDots = [];
   (function buildRing() {
     const svg = $("clockRing");
+    if (!svg) return;
     for (let i = 0; i < 60; i++) {
       const a = (i / 60) * 2 * Math.PI - Math.PI / 2;
       const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -246,7 +247,7 @@
     ringDots.forEach((d, i) => d.classList.toggle("on", i <= s));
     const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
     const d = new Date(Date.now() + off * 1000);
-    $("clockDate").textContent = `${WD[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+    if ($("clockDate")) $("clockDate").textContent = `${WD[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
   }
 
   let lastBeep = null;
@@ -257,7 +258,7 @@
     const onAir = tab === "kompakt"
       ? !!(current && current.events.some((e) => now >= e.onAir && now < e.end))
       : !!(vh && now >= vh.result && now < vh.end);
-    $("tally").classList.toggle("live", onAir);
+    if ($("tally")) $("tally").classList.toggle("live", onAir);
 
     const next = $("next");
     const acts = actions();
