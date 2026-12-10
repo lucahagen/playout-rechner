@@ -14,7 +14,7 @@
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
 [hidden] { display: none !important; }
 input, select, button, .clock-time, .next-countdown, .next-at, .tl-time, .tl-left, .sum-item b, .hint, .calc, .vh-big { font-variant-numeric: tabular-nums; }
 
@@ -223,3 +223,12 @@ body.fs .next-countdown.has-hours { font-size: min(15.5vw, 52vh); }
 .hint, .help, .tl-left, .next-at, .tl-text small, .link-desc, .tc-total small, .foot { font-weight: 500; }
 .hint { font-size: 12px; }
 .tabs a { font-weight: 600; }
+
+/* Noch kräftiger: Grundschrift medium, Zahlen semibold */
+html, body { font-weight: 500; font-size: 15px; -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
+.next-countdown, .vh-big, .tc-total b, .clock-time, .tl-time, .sum-item b, .calc { font-weight: 600; }
+input, select, .clip .clip-name { font-weight: 600; }
+.tl-text, .link-name, .brand-name { font-weight: 700; }
+.tl-row.end .tl-time, .tl-row.end .tl-text, .tl-text small, .brand-name span { font-weight: 500; }
+.field > span, .strip, .tl-head, .sum-item span, .tc-total span, .opts summary, .tabs a, button { font-weight: 700; }
+.hint { font-size: 12.5px; }
