@@ -232,6 +232,36 @@
 
   <footer class="foot">Internes Arbeitstool · kein offizielles ORF-Angebot</footer>
 
+  <!-- ===== Vollbild-Ansicht ===== -->
+  <div class="fsv" id="fsView" hidden>
+    <header class="fsv-top">
+      <div class="fsv-brand">
+        <img src="assets/orf-logo.svg" alt="ORF" class="fsv-logo" />
+        <span id="fsvShow">Vorarlberg heute</span>
+      </div>
+      <div class="fsv-clock"><span id="fsvClock">--:--:--</span><span class="fsv-ff" id="fsvClockFf">00</span></div>
+      <button type="button" id="fsClose">Schließen</button>
+    </header>
+
+    <section class="fsv-main">
+      <div class="fsv-label" id="fsvLabel">&nbsp;</div>
+      <div class="fsv-count" id="fsvCount">--:--</div>
+      <div class="fsv-at" id="fsvAt">&nbsp;</div>
+    </section>
+
+    <section class="fsv-now" id="fsvNow">
+      <div class="fsv-now-text"><span class="fsv-now-k" id="fsvNowK">&nbsp;</span><span id="fsvNowV"></span></div>
+      <div class="fsv-now-bar"><div id="fsvNowBar"></div></div>
+    </section>
+
+    <section class="fsv-tl">
+      <div class="fsv-track" id="fsvTrack"></div>
+      <div class="fsv-scale" id="fsvScale"></div>
+    </section>
+
+    <section class="fsv-events" id="fsvEvents"></section>
+  </div>
+
   <template id="tcTpl">
     <div class="tc-row">
       <button type="button" class="icon tc-op" title="Plus / Minus umschalten">+</button>

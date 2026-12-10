@@ -279,6 +279,7 @@
     if ($("tally")) $("tally").classList.toggle("live", onAir);
     if ($("fsClock")) $("fsClock").textContent = fmt(now, F, { wrap: true });
     if (!hasCountdown(tab)) return;
+    if (document.body.classList.contains("fs")) renderFs(now, F);
 
     const next = $("next");
     const acts = actions();
@@ -491,9 +492,154 @@
     el.addEventListener("input", () => { state[id] = el.value; save(); recalcTc(); });
   }
 
-  // ---------- Vollbild-Countdown ----------
+  // ---------- Vollbild-Ansicht ----------
+  // Einheitliches Modell für beide Sendungen: Blöcke (Zeitleiste) + Events
+  function fsModel() {
+    if (tab === "kompakt" && current) {
+      const segs = current.events.map((e) => ({ name: e.name, from: e.onAir, to: e.end, kind: "play" }));
+      if (current.out != null && current.buffer > 0) segs.push({ name: "Puffer", from: current.end, to: current.out, kind: "buffer" });
+      if (current.out != null && current.buffer < 0) segs.push({ name: "Überzogen", from: current.out, to: current.end, kind: "over" });
+      return { show: "V Heute kompakt", segs, events: actions() };
+    }
+    if (tab === "vheute" && vh) {
+      let end = vh.end; if (end < vh.result) end += 24 * 3600 * fps();
+      return { show: "V Heute", segs: [{ name: "Wetter + Zuschlag", from: vh.result, to: end, kind: "weather" }], events: actions() };
+    }
+    return { show: tab === "vheute" ? "V Heute" : "V Heute kompakt", segs: [], events: [] };
+  }
+
+  let fsKey = "";
+  let fsRange = null;
+  function buildFs(m, F) {
+    const track = $("fsvTrack"), scale = $("fsvScale"), evBox = $("fsvEvents");
+    track.innerHTML = ""; scale.innerHTML = ""; evBox.innerHTML = "";
+    const times = [...m.segs.flatMap((s) => [s.from, s.to]), ...m.events.map((e) => e.at)];
+    if (!times.length) { fsRange = null; return; }
+    const lo = Math.min(...times), hi = Math.max(...times);
+    const pad = Math.max((hi - lo) * 0.06, 3 * F);
+    fsRange = [lo - pad, hi + pad];
+    const pos = (t) => ((t - fsRange[0]) / (fsRange[1] - fsRange[0])) * 100;
+
+    m.segs.forEach((s) => {
+      const d = document.createElement("div");
+      d.className = "fsv-seg " + s.kind;
+      d.style.left = pos(s.from) + "%";
+      d.style.width = Math.max(0.3, pos(s.to) - pos(s.from)) + "%";
+      d.innerHTML = `<b>${esc(s.name)}</b><small>${fmt(s.to - s.from, F, { short: true })}</small>`;
+      d.dataset.from = s.from; d.dataset.to = s.to;
+      track.appendChild(d);
+    });
+    // Marker + Zeitskala (gleiche Zeiten nur einmal)
+    const seen = new Set();
+    [...m.events].sort((a, b) => a.at - b.at).forEach((e) => {
+      const mk = document.createElement("div");
+      mk.className = "fsv-mark " + e.kind;
+      mk.style.left = pos(e.at) + "%";
+      track.appendChild(mk);
+      if (seen.has(e.at)) return; seen.add(e.at);
+      const lb = document.createElement("div");
+      lb.className = "fsv-tick";
+      lb.style.left = pos(e.at) + "%";
+      lb.textContent = fmt(e.at, F, { wrap: true });
+      scale.appendChild(lb);
+    });
+    const ph = document.createElement("div");
+    ph.className = "fsv-playhead"; ph.id = "fsvPlayhead";
+    track.appendChild(ph);
+
+    m.events.forEach((e, i) => {
+      const c = document.createElement("div");
+      c.className = "fsv-ev " + e.kind;
+      c.dataset.at = e.at;
+      c.innerHTML = `<div class="fsv-ev-time">${fmt(e.at, F, { wrap: true })}</div>
+        <div class="fsv-ev-label">${esc(e.label)}</div>
+        <div class="fsv-ev-state"></div>`;
+      evBox.appendChild(c);
+    });
+  }
+
+  function renderFs(now, F) {
+    const m = fsModel();
+    const key = tab + JSON.stringify(m.segs) + JSON.stringify(m.events.map((e) => [e.label, e.at]));
+    if (key !== fsKey) { fsKey = key; buildFs(m, F); }
+    $("fsvShow").textContent = m.show === "V Heute" ? "Vorarlberg heute" : "Vorarlberg heute kompakt";
+    const t = fmt(now, F, { wrap: true });
+    $("fsvClock").textContent = t.slice(0, 8);
+    $("fsvClockFf").textContent = t.slice(9);
+
+    const view = $("fsView");
+    const acts = m.events;
+    if (!acts.length) {
+      view.className = "fsv idle";
+      $("fsvLabel").textContent = "Keine Zeiten eingetragen";
+      $("fsvCount").textContent = "--:--";
+      $("fsvAt").innerHTML = "&nbsp;";
+      $("fsvNowK").textContent = ""; $("fsvNowV").textContent = ""; $("fsvNowBar").style.width = "0";
+      return;
+    }
+    const idx = acts.findIndex((a) => a.at > now);
+    if (idx === -1) {
+      view.className = "fsv done";
+      $("fsvLabel").textContent = "Fertig";
+      $("fsvCount").textContent = "00:00";
+      $("fsvAt").textContent = `Ende war um ${fmt(acts[acts.length - 1].at, F, { wrap: true })}`;
+    } else {
+      const a = acts[idx];
+      const left = a.at - now, secs = left / F;
+      view.className = `fsv ${a.kind} ${secs <= 3 ? "imminent" : secs <= 10 ? "soon" : ""}`;
+      $("fsvLabel").textContent = a.label;
+      const cd = fmt(left, F, { short: true });
+      $("fsvCount").innerHTML = `${cd.slice(0, -3)}<span class="ff">${cd.slice(-3)}</span>`;
+      $("fsvCount").classList.toggle("has-hours", cd.length > 9);
+      $("fsvAt").textContent = "um " + fmt(a.at, F, { wrap: true });
+    }
+
+    // Was läuft gerade?
+    const run = m.segs.find((s) => s.kind !== "buffer" && now >= s.from && now < s.to);
+    const nowBox = $("fsvNow");
+    if (run) {
+      nowBox.className = "fsv-now on " + run.kind;
+      $("fsvNowK").textContent = "Läuft";
+      $("fsvNowV").textContent = `${run.name} · Rest ${fmt(run.to - now, F, { short: true })} von ${fmt(run.to - run.from, F, { short: true })}`;
+      $("fsvNowBar").style.width = (((now - run.from) / (run.to - run.from)) * 100).toFixed(2) + "%";
+    } else {
+      const nextSeg = m.segs.find((s) => s.kind !== "buffer" && s.from > now);
+      nowBox.className = "fsv-now";
+      $("fsvNowK").textContent = nextSeg ? "Als Nächstes" : "";
+      $("fsvNowV").textContent = nextSeg ? `${nextSeg.name} · Länge ${fmt(nextSeg.to - nextSeg.from, F, { short: true })}` : "";
+      $("fsvNowBar").style.width = "0";
+    }
+
+    // Zeitleiste
+    if (fsRange) {
+      const p = ((now - fsRange[0]) / (fsRange[1] - fsRange[0])) * 100;
+      const ph = $("fsvPlayhead");
+      ph.hidden = p < 0 || p > 100;
+      ph.style.left = Math.min(100, Math.max(0, p)) + "%";
+      document.querySelectorAll(".fsv-seg").forEach((s) => {
+        const from = +s.dataset.from, to = +s.dataset.to;
+        s.classList.toggle("past", now >= to);
+        s.classList.toggle("live", now >= from && now < to);
+      });
+    }
+
+    // Event-Karten
+    let nextMarked = false;
+    document.querySelectorAll(".fsv-ev").forEach((c) => {
+      const d = +c.dataset.at - now;
+      const st = c.querySelector(".fsv-ev-state");
+      c.classList.toggle("past", d <= 0);
+      const isNext = d > 0 && !nextMarked;
+      if (isNext) nextMarked = true;
+      c.classList.toggle("next", isNext);
+      st.textContent = d > 0 ? "in " + fmt(d, F, { short: true, noFrames: d > 60 * F }) : "erledigt";
+    });
+  }
+
   function setFullscreen(on) {
     document.body.classList.toggle("fs", on);
+    $("fsView").hidden = !on;
+    if (on) { fsKey = ""; renderFs(nowFrames(), fps()); }
     $("fsBtn").textContent = on ? "Schließen" : "Vollbild";
     const d = document;
     try {
@@ -503,6 +649,7 @@
     keepAwake();
   }
   $("fsBtn").addEventListener("click", () => setFullscreen(!document.body.classList.contains("fs")));
+  $("fsClose").addEventListener("click", () => setFullscreen(false));
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFullscreen(false); });
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, select, textarea")) return;
