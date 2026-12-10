@@ -309,3 +309,7 @@ body.fs { overflow: hidden; }
   .fsv-brand span { display: none; }
   .fsv-top { padding: 14px 0; }
 }
+
+/* Uhren etwas weniger fett */
+.next-countdown, .vh-big, .tc-total b, .fsv-count { font-weight: 600; }
+.clock-time, .fsv-clock { font-weight: 500; }
