@@ -18,13 +18,15 @@
     vhEnd: "",
     vhWetter: "",
     vhExtra: "13",
-    fsBottom: "15",
+    fsBottom: "25",
     tcRows: [{ op: "+", val: "" }, { op: "+", val: "" }],
     tcIn: "",
     tcOut: "",
   };
 
   let state = load();
+  // alter Standardwert 15 % -> neuer Standard 25 %
+  if (!state.fsBottomV2) { if (!state.fsBottom || state.fsBottom === "15") state.fsBottom = "25"; state.fsBottomV2 = true; }
   let current = null; // letztes Rechenergebnis (kompakt)
   let vh = null; // Ergebnis V Heute
   const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links", "#tc": "tc" }[location.hash] || "kompakt");
@@ -673,7 +675,7 @@
   bindInput("fsBottom", "fsBottom");
   const applyFsBottom = () => {
     let v = parseFloat(String(state.fsBottom).replace(",", "."));
-    if (isNaN(v)) v = 15;
+    if (isNaN(v)) v = 25;
     v = Math.min(50, Math.max(0, v));
     $("fsView").style.setProperty("--fs-bottom", v + "vh");
   };

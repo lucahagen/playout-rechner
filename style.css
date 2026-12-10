@@ -320,20 +320,20 @@ i.md { width: 0.62em; }
 i.mc { width: 0.3em; }
 
 /* Platz unten im Vollbild (Pult vor dem Monitor) */
-.fsv { padding-bottom: calc(var(--fs-bottom, 15vh) + 2vh); }
+.fsv { padding-bottom: calc(var(--fs-bottom, 25vh) + 2vh); }
 .fs-bottom-field { max-width: 320px; margin-top: 4px; }
 /* Countdown-Größe an den verfügbaren Platz koppeln */
-.fsv-count { font-size: min(17vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.3)); }
-.fsv-count.has-hours { font-size: min(11.5vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.27)); }
+.fsv-count { font-size: min(17vw, calc((100vh - var(--fs-bottom, 25vh)) * 0.3)); }
+.fsv-count.has-hours { font-size: min(11.5vw, calc((100vh - var(--fs-bottom, 25vh)) * 0.27)); }
 .fsv-main { overflow: hidden; padding: 1vh 0; }
 @media (max-width: 600px) {
-  .fsv-count { font-size: min(21vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.2)); }
+  .fsv-count { font-size: min(21vw, calc((100vh - var(--fs-bottom, 25vh)) * 0.2)); }
   .fsv-count.has-hours { font-size: 14vw; }
 }
 /* Kompakter, damit mit Abstand unten alles passt */
 i.md, i.mc { line-height: 1; }
-.fsv-count { font-size: min(16vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.24)); }
-.fsv-count.has-hours { font-size: min(11vw, calc((100vh - var(--fs-bottom, 15vh)) * 0.22)); }
+.fsv-count { font-size: min(16vw, calc((100vh - var(--fs-bottom, 25vh)) * 0.24)); }
+.fsv-count.has-hours { font-size: min(11vw, calc((100vh - var(--fs-bottom, 25vh)) * 0.22)); }
 .fsv-tl { padding: 1.4vh 0 0; }
 .fsv-scale { margin-top: 6px; }
 .fsv-ev { padding: 8px 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: baseline; }
