@@ -30,10 +30,11 @@
   if (!state.fsBottomV2) { if (!state.fsBottom || state.fsBottom === "15") state.fsBottom = "25"; state.fsBottomV2 = true; }
   let current = null; // letztes Rechenergebnis (kompakt)
   let vh = null; // Ergebnis V Heute
-  const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links", "#tc": "tc" }[location.hash] || "kompakt");
+  const tabFromHash = () => ({ "#vheute": "vheute", "#links": "links", "#tc": "tc", "#intern": "led" }[location.hash] || "kompakt");
   const hasCountdown = (t) => t === "kompakt" || t === "vheute";
   let tab = location.hash ? tabFromHash() : (localStorage.getItem(STORE + "-tab") || "kompakt");
   if (!["kompakt", "vheute", "tc", "links"].includes(tab)) tab = "kompakt";
+  if (location.hash === "#intern") tab = "led";
 
   function load() {
     try {
@@ -422,7 +423,8 @@
 
   function showTab(t) {
     tab = t;
-    try { localStorage.setItem(STORE + "-tab", t); } catch (_) {}
+    if (t !== "led") { try { localStorage.setItem(STORE + "-tab", t); } catch (_) {} }
+    if (t === "led") openIntern();
     document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== "page-" + t));
     $("next").hidden = !hasCountdown(t);
     if (!hasCountdown(t)) setFullscreen(false);
@@ -431,6 +433,37 @@
     tick(true);
   }
   window.addEventListener("hashchange", () => showTab(tabFromHash()));
+
+  // ---------- Interner Bereich (in Entwicklung, mit Passwort) ----------
+  const PW_HASH = "0ffe1abd1a08215353c233d6e009613e95eec4253832a761af28ff37ac5a150c";
+  async function sha(s) {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  let internLoaded = false;
+  function loadIntern() {
+    if (internLoaded) return;
+    internLoaded = true;
+    $("hsLock").hidden = true;
+    import("./hs/hs.js?v=20261210e").then((m) => m.init()).catch((e) => {
+      $("hsApp").textContent = "Konnte nicht geladen werden: " + e.message;
+    });
+  }
+  function openIntern() {
+    if (sessionStorage.getItem("intern-ok") === "1") loadIntern();
+    else setTimeout(() => $("hsPw").focus(), 0);
+  }
+  $("hsLockForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ((await sha($("hsPw").value.trim())) === PW_HASH) {
+      sessionStorage.setItem("intern-ok", "1");
+      $("hsPw").value = "";
+      loadIntern();
+    } else {
+      $("hsPwMsg").textContent = "Falsch.";
+      $("hsPw").select();
+    }
+  });
 
   // ---------- Timecode-Rechner ----------
   function attachTcMask(el, kind) { attachMask(el, kind); }
