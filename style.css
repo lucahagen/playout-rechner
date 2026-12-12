@@ -415,3 +415,10 @@ i.md, i.mc { line-height: 1; }
 }
 .hs-drops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .hs-drops .hs-drop { min-height: 104px; }
+
+/* Ausstieg aus der Sendung */
+.tl-row.play.exit .tl-text { color: var(--amber); }
+.sum-item.exit b { color: var(--amber); }
+.sync-info { display: block; margin-top: 4px; font-size: 12px; color: var(--dim); }
+.sync-info.ok { color: var(--green); }
+.sync-info.bad { color: var(--amber); }

@@ -84,13 +84,30 @@
       t = end;
     });
 
+    // Sendung zu lang: letzten Clip (Trailer) auf Out legen, vorherigen Clip dort abbrechen
+    let cut = null;
+    if (out != null && clips.length > 1 && t > out) {
+      const last = events[events.length - 1], prev = events[events.length - 2];
+      const begin = out - last.len;
+      if (begin > prev.onAir) {
+        cut = { name: prev.name, at: begin, by: prev.end - begin, fullLen: prev.len };
+        prev.cut = cut;
+        prev.end = begin;
+        prev.len = begin - prev.onAir;
+        last.onAir = begin; last.at = begin - preroll; last.end = out; last.exit = true;
+        t = out;
+      } else {
+        warnings.push({ level: "bad", text: `„${last.name}“ geht sich nicht aus – Slot zu kurz` });
+      }
+    }
+
     let buffer = null;
     if (out != null) {
       buffer = out - t;
       if (buffer < 0) warnings.push({ level: "bad", text: `Überzogen um ${fmt(-buffer, fps)} – du bist zu spät raus!` });
     }
     const slot = out != null ? out - start : null;
-    return { events, end: t, out, buffer, slot, total, warnings, day };
+    return { events, end: t, out, buffer, slot, total, warnings, day, cut };
   }
 
   const api = { parseTime, parseDuration, fmt, plan };

@@ -186,7 +186,7 @@
       ];
     }
     if (!current) return [];
-    const a = current.events.map((e) => ({ kind: "play", label: `Play ${e.name}`, at: e.at, ev: e }));
+    const a = current.events.map((e) => ({ kind: "play", label: e.exit ? `Raus · Play ${e.name}` : `Play ${e.name}`, at: e.at, ev: e }));
     if (current.out != null) a.push({ kind: "out", label: "Out", at: current.out });
     return a.sort((x, y) => x.at - y.at);
   }
@@ -201,9 +201,16 @@
     const F = fps();
     const rows = [];
     current.events.forEach((e) => {
-      rows.push({ at: e.at, cls: "play", icon: "", text: `Play ${esc(e.name)}`,
-        sub: current.preroll ? `on Air ${fmt(e.onAir, F, { wrap: true })} · Vorlauf ${current.preroll} Fr.` : `Länge ${fmt(e.len, F, { short: true })}` });
-      rows.push({ at: e.end, cls: "end", icon: "", text: `${esc(e.name)} endet`, sub: "" });
+      const pre = current.preroll ? `on Air ${fmt(e.onAir, F, { wrap: true })} · Vorlauf ${current.preroll} Fr.` : "";
+      if (e.exit) {
+        const c = current.cut;
+        rows.push({ at: e.at, cls: "play exit", icon: "", text: `Raus aus ${esc(c.name)} · Play ${esc(e.name)}`,
+          sub: [pre, `${esc(c.name)} wird um ${fmt(c.by, F, { short: true })} gekürzt`].filter(Boolean).join(" · ") });
+      } else {
+        rows.push({ at: e.at, cls: "play", icon: "", text: `Play ${esc(e.name)}`,
+          sub: pre || (e.cut ? `Länge ${fmt(e.cut.fullLen, F, { short: true })} · läuft nur bis ${fmt(e.cut.at, F, { wrap: true })}` : `Länge ${fmt(e.len, F, { short: true })}`) });
+      }
+      if (!e.cut) rows.push({ at: e.end, cls: "end", icon: "", text: `${esc(e.name)} endet`, sub: "" });
     });
     if (current.out != null) rows.push({ at: current.out, cls: "out", icon: "", text: "Out", sub: "muss raus sein" });
     rows.sort((a, b) => a.at - b.at || (a.cls === "end" ? -1 : 1));
@@ -220,6 +227,8 @@
     });
 
     const items = [["Gesamtlänge Clips", fmt(current.total, F)]];
+    if (current.cut) items.push([`Ausstieg ${esc(current.cut.name)}`, fmt(current.cut.at, F, { wrap: true }), "exit"],
+      [`${esc(current.cut.name)} gekürzt um`, fmt(current.cut.by, F)]);
     if (current.slot != null) items.unshift(["Slot Start → Out", fmt(current.slot, F)]);
     if (current.buffer != null)
       items.push(["Puffer bis Out", fmt(current.buffer, F, { plus: true }), current.buffer < 0 ? "bad" : current.buffer === 0 ? "ok" : "ok"]);
@@ -233,11 +242,65 @@
     return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
+  // ---------- Zeitabgleich mit Zeitserver ----------
+  // Die PC-Uhr weicht oft um 0,1–1 s ab. Wir holen die Zeit millisekundengenau
+  // von einem Zeitserver und rechnen die Laufzeit des Netzes heraus.
+  const DISPLAY_LEAD = 30; // ms: Bild wird ~1 Frame früher gezeichnet, damit es zum Sekundenwechsel am Monitor steht
+  let syncOff = 0, syncInfo = null;
+  async function fetchServerMs(url, parse) {
+    const t0 = performance.now(), d0 = Date.now();
+    const r = await fetch(url + (url.includes("?") ? "&" : "?") + "_=" + Math.random(), { cache: "no-store" });
+    const txt = await r.text();
+    const t1 = performance.now();
+    const server = parse(txt);
+    if (!isFinite(server)) throw new Error("ungültig");
+    const rtt = t1 - t0;
+    return { rtt, off: server - (d0 + rtt / 2) };
+  }
+  const SOURCES = [
+    ["https://time.akamai.com/?ms", (t) => parseFloat(t) * 1000],
+    ["https://www.cloudflare.com/cdn-cgi/trace", (t) => parseFloat((t.match(/^ts=([\d.]+)/m) || [])[1]) * 1000],
+  ];
+  async function syncClock() {
+    for (const [url, parse] of SOURCES) {
+      try {
+        const res = [];
+        for (let i = 0; i < 6; i++) { try { res.push(await fetchServerMs(url, parse)); } catch (e) {} }
+        if (res.length < 2) continue;
+        res.sort((a, b) => a.rtt - b.rtt);
+        const best = res.slice(0, 3);
+        syncOff = best.reduce((a, b) => a + b.off, 0) / best.length;
+        syncInfo = { ok: true, off: syncOff, acc: best[0].rtt / 2, at: Date.now() };
+        showSync();
+        return;
+      } catch (e) {}
+    }
+    syncInfo = { ok: false };
+    showSync();
+  }
+  function showSync() {
+    const el = $("syncInfo");
+    if (!el || !syncInfo) return;
+    if (!syncInfo.ok) { el.className = "sync-info bad"; el.textContent = "Zeitserver nicht erreichbar – PC-Uhr wird verwendet"; return; }
+    const o = Math.round(syncInfo.off);
+    el.className = "sync-info ok";
+    el.textContent = `Mit Zeitserver abgeglichen · PC-Uhr ${o > 0 ? "geht " + o + " ms nach" : o < 0 ? "geht " + -o + " ms vor" : "stimmt"} · Genauigkeit ±${Math.max(1, Math.round(syncInfo.acc))} ms`;
+    const c = document.querySelector(".clock");
+    if (c) c.title = el.textContent;
+  }
+  syncClock();
+  setInterval(syncClock, 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && (!syncInfo || Date.now() - (syncInfo.at || 0) > 60000)) syncClock(); });
+
+  function clockMs() {
+    const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
+    return Date.now() + syncOff + off * 1000 + DISPLAY_LEAD;
+  }
+
   // ---------- Live-Uhr ----------
   function nowFrames() {
     const F = fps();
-    const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
-    const d = new Date(Date.now() + off * 1000);
+    const d = new Date(clockMs());
     const ms = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
     let n = Math.floor((ms / 1000) * F);
     // Sendung über Mitternacht: nach 0 Uhr weiterzählen
@@ -272,8 +335,7 @@
     $("clockHms").innerHTML = mono(t.slice(0, 8));
     const s = sec % 60;
     ringDots.forEach((d, i) => d.classList.toggle("on", i <= s));
-    const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
-    const d = new Date(Date.now() + off * 1000);
+    const d = new Date(clockMs());
     if ($("clockDate")) $("clockDate").textContent = `${WD[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
   }
 
@@ -749,5 +811,7 @@
   recalc();
   recalcVh();
   showTab(tab);
-  setInterval(tick, 40);
+  // Jede Bildschirm-Aktualisierung neu zeichnen (statt alle 40 ms), damit der Wechsel framegenau ist
+  (function loop() { tick(); requestAnimationFrame(loop); })();
+  setInterval(() => { if (document.hidden) tick(); }, 250);
 })();
