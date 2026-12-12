@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/favicon.svg?v=2" type="image/svg+xml" />
   <link rel="icon" href="assets/favicon-32.png?v=2" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2" />
-  <link rel="stylesheet" href="style.css?v=20261212a" />
+  <link rel="stylesheet" href="style.css?v=20261212b" />
 </head>
 <body>
   <header class="top">
@@ -88,6 +88,7 @@
                   <input id="offset" inputmode="decimal" placeholder="0" />
                   <small id="syncInfo" class="sync-info">Zeitabgleich läuft …</small>
                 </label>
+                <button type="button" id="calBtn" class="btn cal-btn">Mit Hausuhr abgleichen</button>
                 <label class="field">
                   <span>Framerate</span>
                   <select id="fps">
@@ -298,7 +299,16 @@
     </div>
   </template>
 
-  <script src="calc.js?v=20261212a"></script>
-  <script src="app.js?v=20261212a"></script>
+  <div id="cal" class="cal" hidden>
+    <div class="cal-box">
+      <h2>Mit Hausuhr abgleichen</h2>
+      <p>Schau auf die Hausuhr und drück die <b>Leertaste</b> (oder tipp auf die Fläche) jedes Mal genau dann, wenn die Sekunde umspringt.</p>
+      <button type="button" id="calTap" class="cal-tap">Tippen beim Sekundenwechsel</button>
+      <div id="calStat" class="cal-stat">0 / 8</div>
+      <div class="cal-actions"><button type="button" id="calCancel" class="btn">Abbrechen</button></div>
+    </div>
+  </div>
+  <script src="calc.js?v=20261212b"></script>
+  <script src="app.js?v=20261212b"></script>
 </body>
 </html>

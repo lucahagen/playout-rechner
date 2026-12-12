@@ -292,6 +292,46 @@
   setInterval(syncClock, 10 * 60 * 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && (!syncInfo || Date.now() - (syncInfo.at || 0) > 60000)) syncClock(); });
 
+  // ---------- Abgleich mit der Hausuhr per Tippen ----------
+  // Der Nutzer tippt beim Sekundenwechsel der Hausuhr; wir messen, wie weit unsere Uhr
+  // in diesem Moment vom Sekundenwechsel weg ist, und übernehmen den Median als Feinkorrektur.
+  const CAL_N = 8;
+  let calTaps = null;
+  function calOpen() { calTaps = []; $("cal").hidden = false; $("calStat").textContent = `0 / ${CAL_N}`; $("calTap").focus(); }
+  function calClose() { calTaps = null; $("cal").hidden = true; }
+  function calTap(ev) {
+    if (!calTaps) return;
+    const tapEpoch = Date.now() - (performance.now() - ev.timeStamp);
+    const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
+    const t = tapEpoch + syncOff + off * 1000; // unsere Uhr (ohne Anzeige-Vorlauf) im Moment des Wechsels
+    let r = ((t % 1000) + 1000) % 1000;
+    if (r >= 500) r -= 1000;
+    calTaps.push(r);
+    $("calStat").textContent = `${calTaps.length} / ${CAL_N}`;
+    if (calTaps.length < CAL_N) return;
+    const sorted = calTaps.slice(1).sort((a, b) => a - b); // erster Tipper zählt nicht (Einschwingen)
+    const med = sorted[Math.floor(sorted.length / 2)];
+    const spread = sorted[sorted.length - 2] - sorted[1];
+    const next = Math.round((off - med / 1000) * 1000) / 1000;
+    state.offset = String(next).replace(".", ",");
+    $("offset").value = state.offset;
+    save();
+    calClose();
+    const el = $("syncInfo");
+    el.className = "sync-info ok";
+    el.textContent = `Mit Hausuhr abgeglichen: Korrektur ${next > 0 ? "+" : ""}${Math.round(next * 1000)} ms (Streuung ±${Math.round(spread / 2)} ms)`;
+    lastSec = -1; tick(true);
+  }
+  $("calBtn").addEventListener("click", calOpen);
+  $("calCancel").addEventListener("click", calClose);
+  $("calTap").addEventListener("pointerdown", (e) => { e.preventDefault(); calTap(e); });
+  document.addEventListener("keydown", (e) => {
+    if (!calTaps) return;
+    e.stopPropagation();
+    if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) calTap(e); }
+    else if (e.code === "Escape") calClose();
+  }, true);
+
   function clockMs() {
     const off = parseFloat(String(state.offset).replace(",", ".")) || 0;
     return Date.now() + syncOff + off * 1000 + DISPLAY_LEAD;

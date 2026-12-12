@@ -422,3 +422,15 @@ i.md, i.mc { line-height: 1; }
 .sync-info { display: block; margin-top: 4px; font-size: 12px; color: var(--dim); }
 .sync-info.ok { color: var(--green); }
 .sync-info.bad { color: var(--amber); }
+
+/* Hausuhr-Abgleich */
+.cal-btn { margin-top: 8px; }
+.cal { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.cal[hidden] { display: none; }
+.cal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 24px; max-width: 520px; width: 100%; }
+.cal-box h2 { margin: 0 0 8px; font-size: 18px; }
+.cal-box p { color: var(--muted); margin: 0 0 16px; line-height: 1.45; }
+.cal-tap { width: 100%; height: 160px; font-size: 18px; font-weight: 600; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+.cal-tap:active { background: #1a1a1e; }
+.cal-stat { text-align: center; margin: 12px 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+.cal-actions { text-align: right; }
